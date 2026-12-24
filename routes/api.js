@@ -15,6 +15,7 @@ r.post('/finance/categories', auth, roles('Admin'), financeManagement.createCate
 r.get('/finance/fee-structures', auth, roles('Admin'), financeManagement.feeStructures);
 r.post('/finance/fee-structures', auth, roles('Admin'), financeManagement.saveFeeStructure);
 r.post('/finance/accounts/:enrollmentId/bills', auth, roles('Admin'), financeManagement.generateBill);
+r.post('/finance/bill-items/:billItemId/adjustments', auth, roles('Admin'), financeManagement.adjustBillItem);
 r.get('/finance/students', auth, roles('Admin'), finance.students);
 r.get('/finance/accounts/:enrollmentId', auth, roles('Admin'), finance.account);
 r.post('/finance/payments', auth, roles('Admin'), finance.recordPayment);
