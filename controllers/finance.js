@@ -104,6 +104,10 @@ exports.account = async (q, s) => {
        WHERE b.enrollment_id=? GROUP BY b.id ORDER BY b.created_at DESC`,
       [enrollmentId]
     );
+
+    const [billItems] = await db.query(`SELECT i.id,i.bill_id,i.description,i.quantity,i.unit_amount,i.line_amount, COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE pa.bill_item_id=i.id),0) allocated FROM student_bill_items i JOIN student_bills b ON b.id=i.bill_id WHERE b.enrollment_id=? ORDER BY b.created_at DESC,i.id`,[enrollmentId]);
+    const itemsByBill=new Map();
+    for(const item of billItems){const list=itemsByBill.get(Number(item.bill_id))||[];const line=money(item.line_amount),allocatedLine=money(item.allocated);list.push({...item,line_amount:line,allocated:allocatedLine,outstanding:Math.max(0,line-allocatedLine)});itemsByBill.set(Number(item.bill_id),list);}
     const [payments] = await db.query(
       `SELECT p.id,p.payment_number,p.amount,p.payment_method,p.paid_date,p.status,p.narration,
               r.receipt_number
@@ -114,7 +118,7 @@ exports.account = async (q, s) => {
     const billed = bills.filter(x => x.status !== 'Cancelled' && x.status !== 'Draft').reduce((a,x)=>a+money(x.total),0);
     const paid = payments.filter(x=>x.status==='Confirmed').reduce((a,x)=>a+money(x.amount),0);
     const allocated = bills.reduce((a,x)=>a+money(x.allocated),0);
-    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total),allocated:money(x.allocated),outstanding:Math.max(0,money(x.total)-money(x.allocated))})),
+    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total),allocated:money(x.allocated),outstanding:Math.max(0,money(x.total)-money(x.allocated)),items:itemsByBill.get(Number(x.id))||[]})),
       payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, allocated,
       unapplied_credit:Math.max(0,paid-allocated), balance: Math.max(0,billed-allocated) });
   } catch (e) {
