@@ -1,0 +1,64 @@
+
+:root {
+  --primary-green: #176B45;
+  --dark-green: #104B34;
+  --slate-blue: #52677F;
+  --dark-slate: #34495E;
+  --light-bg: #F4F7F5;
+  --white: #FFFFFF;
+  --border: #DCE5DF;
+  --text: #26352E;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--light-bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+header, .navbar, nav {
+  background: var(--primary-green);
+  color: var(--white);
+}
+
+button, .btn, .button {
+  background: var(--primary-green);
+  color: var(--white);
+  border: none;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+button:hover, .btn:hover, .button:hover {
+  background: var(--dark-green);
+}
+
+h1, h2, h3 {
+  color: var(--dark-slate);
+}
+
+.card, .panel, .dashboard-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+input, select, textarea {
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px;
+}
+
+table th {
+  background: var(--slate-blue);
+  color: var(--white);
+}
+
+table td {
+  border-bottom: 1px solid var(--border);
+}

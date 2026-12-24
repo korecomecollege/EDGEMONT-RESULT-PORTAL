@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EDGEMONT Administrator</title><link rel="stylesheet" href="./css/admin.css">
+  
+</head>
+<body>
+<main class="wrap">
+ <div class="admin-layout">
+<aside class="admin-sidebar" id="adminSidebar" aria-label="Administrator navigation">
+  <div class="sidebar-brand"><div><strong>EDGEMONT INTERNATIONAL SCHOOL</strong><small>ADMIN PORTAL</small></div></div>
+  <nav class="admin-nav">
+    <button type="button" class="nav-item active" data-section="dashboard">Overview</button>
+    <button type="button" class="nav-item" data-section="students">Students</button>
+    <button type="button" class="nav-item" data-section="teachers">Teachers</button>
+    <button type="button" class="nav-item" data-section="subjects">Subjects</button>
+    <button type="button" class="nav-item" data-section="sessions">Academic sessions</button>
+    <button type="button" class="nav-item" data-section="results">Results</button>
+    <button type="button" class="nav-item" data-section="monitoring">Submission Monitoring</button>
+  </nav>
+  <div class="sidebar-footer">EDGEMONT INTERNATIONAL SCHOOL College<br><span>Administrator workspace</span></div>
+</aside>
+<div class="admin-main">
+  <div class="mobile-sidebar-head"><button type="button" id="sidebarToggle" aria-label="Open navigation">☰</button><span>EDGEMONT Admin</span></div>
+  <div class="admin-content"><header class="admin-topbar"><div><p class="eyebrow">EDGEMONT INTERNATIONAL SCHOOL</p><h1 id="sectionTitle">Dashboard overview</h1></div><button id="logout" class="btn light">Sign out</button></header>
+    <section id="section-dashboard" class="admin-section"><section class="grid stats">
+    <div class="panel">Active students <b id="st">—</b></div>
+    <div class="panel">Teachers <b id="te">—</b></div>
+    <div class="panel">Active subjects <b id="su">—</b></div>
+    <div class="panel">Awaiting approval <b id="pe">—</b></div>
+  </section></section>
+    <section id="section-students" class="admin-section" hidden><section class="panel">
+    <h2>Register student</h2>
+    <form id="sf" class="grid">
+      <label>Surname<input name="surname" required></label>
+      <label>First name<input name="first_name" required></label>
+      <label>Other names<input name="other_names"></label>
+      <label>Gender<select name="gender"><option>Male</option><option>Female</option></select></label>
+      <label>Class<select name="class_level"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+      <label>Department<select name="department"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
+      <label>Active session<select name="session_id" id="sessions" required></select></label>
+      <div class="span"><b>Registered subjects</b><p class="muted">Select from the subjects configured for this class and session. JSS classes use a general subject list; SS classes use department-specific allocations.</p><div id="subjects" class="grid"></div></div>
+      <div class="span"><button class="btn">Register student</button><button type="reset" class="btn light">Clear</button></div>
+    </form>
+    <p id="sm" role="status"></p>
+  </section><section class="panel">
+    <h2>Student records</h2>
+    <form id="studentFilters" class="grid">
+      <label>Session<select id="studentSession"></select></label>
+      <label>Class<select id="studentClass"><option value="">All classes</option><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+      <label>Department<select id="studentDepartment"><option value="">All departments / JSS</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
+      <label>Search name/admission no.<input id="studentSearch" placeholder="Enter name or admission number"></label>
+      <div><button class="btn">Filter students</button><button type="reset" id="clearStudentFilters" class="btn light">Clear filters</button></div>
+    </form>
+    <div class="table-wrap" id="studentList">Loading students…</div>
+    <div id="studentEditor" class="panel" hidden>
+      <h3>Edit student</h3>
+      <form id="studentEditForm" class="grid">
+        <input type="hidden" name="id"><input type="hidden" name="enrollment_id">
+        <label>Surname<input name="surname" required></label>
+        <label>First name<input name="first_name" required></label>
+        <label>Other names<input name="other_names"></label>
+        <label>Gender<select name="gender"><option>Male</option><option>Female</option></select></label>
+        <label>Class<select name="class_level"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+        <label>Department<select name="department"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
+        <div class="span"><b>Registered subjects</b><div id="editSubjects" class="grid"></div></div>
+        <div class="span"><button class="btn">Save student changes</button><button type="button" id="cancelStudentEdit" class="btn light">Cancel</button></div>
+      </form>
+      <p id="studentEditMessage" role="status"></p>
+      <p class="muted">Changing class, department or registered subjects when results exist will permanently clear all results for this enrollment after confirmation. You can then enter fresh results.</p>
+      <p class="muted">Student deletion is permanent and removes the profile, enrollments, results, PIN and login account. The administrator must confirm by entering the admission number.</p>
+    </div>
+  </section></section>
+    <section id="section-teachers" class="admin-section" hidden><section class="panel">
+    <h2>Teacher accounts</h2>
+    <form id="tf" class="grid">
+      <label>Staff number<input name="staff_no" required></label>
+      <label>Surname<input name="surname" required></label>
+      <label>First name<input name="first_name" required></label>
+      <label>Username<input name="username" required></label>
+      <label>Temporary password (10+ characters)<input name="password" type="password" minlength="10" required></label>
+      <div><button class="btn">Create teacher</button></div>
+    </form>
+    <p id="tm" role="status"></p>
+    <div class="table-wrap" id="teacherList"></div>
+<form id="teacherEditForm" class="teacher-edit-form" hidden>
+  <input type="hidden" name="id">
+  <div class="teacher-edit-heading">
+    <p class="eyebrow">TEACHER MANAGEMENT</p>
+    <h3>Edit Teacher Profile</h3>
+    <p class="muted">Update this teacher’s account details or reset their login password.</p>
+  </div>
+
+  <fieldset class="teacher-profile-fields">
+    <legend>Profile details</legend>
+    <div class="teacher-form-grid">
+      <label>Staff number<input name="staff_no" required></label>
+      <label>Surname<input name="surname" required></label>
+      <label>First name<input name="first_name" required></label>
+      <label>Username<input name="username" required></label>
+      <label>Status<select name="status"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
+    </div>
+    <div class="teacher-form-actions">
+      <button type="submit" class="btn">Save Changes</button>
+      <button type="button" class="btn light" id="cancelTeacherEdit">Cancel</button>
+    </div>
+  </fieldset>
+
+  <fieldset class="teacher-password-fields">
+    <legend>Reset Teacher Password</legend>
+    <p class="muted">Set a new login password for this teacher. Use at least 10 characters.</p>
+    <div class="teacher-form-grid password-grid">
+      <label>New password<input type="password" id="teacherResetPassword" minlength="10" autocomplete="new-password"></label>
+      <label>Confirm new password<input type="password" id="teacherConfirmPassword" minlength="10" autocomplete="new-password"></label>
+    </div>
+    <div class="teacher-form-actions">
+      <button type="button" class="btn" id="resetTeacherPassword">Reset Password</button>
+    </div>
+    <p id="teacherPasswordMessage" class="teacher-password-message" role="status" aria-live="polite"></p>
+  </fieldset>
+</form>
+<p id="teacherEditMessage" role="status" aria-live="polite"></p><p id="teacherEditMessage" role="status"></p>
+  </section><section class="panel">
+    <h2>Teacher subject and class assignments</h2>
+    <form id="assignmentForm" class="grid">
+      <input type="hidden" name="id">
+      <label>Teacher<select name="staff_id" id="assignmentTeacher" required></select></label>
+      <label>Department<select name="department" id="assignmentDepartment"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
+      <label>Subject<select name="subject_id" id="assignmentSubject" required></select></label>
+      <label>Class<select name="class_level" required><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+      <label>Academic session<select name="session_id" id="assignmentSession" required></select></label>
+      <div><button class="btn" id="assignmentSave">Save assignment</button><button type="button" id="cancelAssignment" class="btn light" hidden>Cancel edit</button></div>
+    </form>
+    <p id="assignmentMessage" role="status"></p>
+    <div class="table-wrap" id="assignmentList">Loading assignments…</div>
+  </section><section class="panel"><h2>Class teacher assignments</h2><p class="muted">Assign one class teacher to each JSS class, or one class teacher to each SS class and department, for an academic session.</p><form id="classTeacherForm" class="grid"><label>Teacher<select id="classTeacherStaff" name="staff_id" required></select></label><label>Class<select name="class_level"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label><label>Department<select id="classTeacherDepartment" name="department"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label><label>Session<select id="classTeacherSession" name="session_id" required></select></label><div><button class="btn">Save class teacher</button></div></form><p id="classTeacherAdminMessage" role="status"></p><div class="table-wrap" id="classTeacherAssignments"></div></section></section>
+    <section id="section-subjects" class="admin-section" hidden><section class="panel">
+    <h2>Subject management</h2>
+    <form id="subjectForm" class="grid">
+      <input type="hidden" name="id">
+      <label>Subject name<input name="subject_name" required></label>
+      <label class="checkline"><input type="checkbox" id="subjectActive" checked> Active</label>
+      <div class="span"><b>Senior Secondary department eligibility (optional for JSS-only subjects)</b><div class="grid">
+        <label class="checkline"><input type="checkbox" name="department" value="Science"> Science</label>
+        <label class="checkline"><input type="checkbox" name="department" value="Arts"> Arts</label>
+        <label class="checkline"><input type="checkbox" name="department" value="Commercial"> Commercial</label>
+      </div></div>
+      <label class="checkline"><input type="checkbox" id="subjectCompulsory"> Compulsory in selected departments</label>
+      <div><button class="btn" id="subjectSave">Add subject</button><button type="button" id="cancelSubject" class="btn light" hidden>Cancel edit</button></div>
+    </form>
+    <p id="subjectMessage" role="status"></p>
+    <div class="table-wrap" id="subjectList">Loading subjects…</div>
+  </section>
+  <section class="panel">
+    <h2>Class-specific subject allocation</h2>
+    <p class="muted">Manage subjects for one class and session. JSS classes use a general subject list; SS classes are configured separately for Science, Arts, and Commercial. Adding subjects registers them for current students. Removing subjects never deletes existing results.</p>
+    <div class="grid">
+      <label>Academic session<select id="classSubjectSession" required></select></label>
+      <label>Class<select id="classSubjectLevel"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+      <label>Department<select id="classSubjectDepartment"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
+      <div><button type="button" class="btn light" id="loadClassSubjects">Load subjects</button></div>
+    </div>
+    <p id="classSubjectMeta" role="status"></p>
+    <div id="classSubjectChoices" class="grid"></div>
+    <button type="button" class="btn" id="saveClassSubjects">Save class subjects</button>
+    <p id="classSubjectMessage" role="status"></p>
+  </section></section>
+    <section id="section-sessions" class="admin-section" hidden><section class="panel">
+    <h2>Academic sessions</h2>
+    <form id="af" class="grid">
+      <label>Session name<input name="session_name" placeholder="2026/2027" pattern="[0-9]{4}/[0-9]{4}" required></label>
+      <label>Start date<input name="start_date" type="date" required></label>
+      <label>End date<input name="end_date" type="date" required></label>
+      <div><button class="btn">Create session</button></div>
+    </form>
+    <p id="am" role="status"></p>
+    <div class="table-wrap" id="sessionList"></div>
+  </section></section>
+    <section id="section-monitoring" class="admin-section" hidden>
+      <section class="panel"><h2>Submission Monitoring</h2><p class="muted">Compare expected work against actual result records for the selected session and term.</p><div class="grid"><label>Academic session<select id="monitorSession"></select></label><label>Teacher<select id="monitorTeacher"><option value="">All teachers</option></select></label><label>Term<select id="monitorTerm"><option value="1">First Term</option><option value="2">Second Term</option><option value="3">Third Term</option></select></label><div><button type="button" class="btn" id="refreshMonitoring">Refresh report</button></div></div><p id="monitorMessage" role="status"></p></section>
+      <section class="panel"><h2>Teacher Progress</h2><p class="muted">Submitted+ includes Submitted, Approved and Published results. Drafts and missing entries remain outstanding.</p><div class="table-wrap" id="teacherProgress"></div></section>
+      <section class="panel"><h2>Student Subject Coverage</h2><p class="muted">One row per registered student-subject combination. Missing result rows are marked Not started.</p><div class="table-wrap" id="studentCoverage"></div></section>
+      <section class="panel"><h2>Class Teacher Comments</h2><div class="table-wrap" id="classCommentCoverage"></div></section>
+    </section>
+    <section id="section-results" class="admin-section" hidden>
+<section class="panel"><h2>Student Result Lookup</h2><p class="muted">Search by student name or admission number. Administrators can view published results without requesting the student's PIN.</p>
+<form id="adminResultSearchForm" class="grid"><label>Academic session<select id="adminResultSession" required></select></label><label>Term<select id="adminResultTerm"><option value="1">First Term</option><option value="2">Second Term</option><option value="3">Third Term</option></select></label><label>Student name or admission number<input id="adminResultSearch" type="search" minlength="2" placeholder="Enter name or admission number" required></label><div><button class="btn" type="submit">Search student</button></div></form>
+<p id="adminResultSearchMessage" role="status"></p><div class="table-wrap" id="adminResultMatches"></div></section>
+<section class="panel" id="adminStudentResultPanel" hidden><div class="grid" style="align-items:center"><div><p class="eyebrow">EDGEMONT INTERNATIONAL SCHOOL</p><h2>Student Result</h2><p class="muted" id="adminResultMeta"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn light" id="adminResultPrint">Print / Save PDF</button><button type="button" class="btn" id="adminResultPng">Download PNG</button></div></div><div id="adminStudentResultDocument"></div><p class="muted" id="adminResultCompleteness"></p></section>
+    <section class="panel">
+    <h2>Result review and bulk publication</h2>
+    <div class="grid">
+      <label>Academic session<select id="publishSession" required></select></label>
+      <label>Term<select id="publishTerm"><option value="1">First Term</option><option value="2">Second Term</option><option value="3">Third Term</option></select></label>
+      <div><button id="checkPublication" type="button" class="btn light">Check readiness</button></div>
+    </div>
+    <p id="publicationReadiness" role="status">Select a session and term, then check readiness.</p>
+    <button id="publishAllResults" type="button" class="btn" disabled>Publish All Results</button>
+    <details class="result-review-details">
+      <summary>Review individual results by status</summary>
+      <div class="result-review-content">
+        <label>Filter results by status<select id="resultStatus"><option value="">All results</option><option>Submitted</option><option>Approved</option><option>Published</option><option>Draft</option></select></label>
+        <button id="refreshResults" class="btn light">Refresh results</button>
+        <div class="table-wrap" id="resultList">Loading results…</div>
+        <p class="muted">Bulk publication publishes all eligible results currently submitted or approved for the selected session and term. Results still awaiting submission do not block publication and can be published later. Existing published results are left unchanged. Only published results are visible to students.</p>
+      </div>
+    </details>
+  </section><section class="panel">
+    <h2>Published class broadsheet</h2>
+    <p class="muted">Students are listed alphabetically by surname and first name. Generate a separate broadsheet for each JSS class or SS class department.</p>
+    <form id="bf" class="grid">
+      <label>Session<select name="session_id" id="broadsheetSession" required></select></label>
+      <label>Term<select name="term_id"><option value="1">First Term</option><option value="2">Second Term</option><option value="3">Third Term</option></select></label>
+      <label>Class<select name="class_level"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
+      <label>Department<select name="department"><option value="">Not applicable (JSS)</option><option value="Science">Science</option><option value="Arts">Arts</option><option value="Commercial">Commercial</option></select></label>
+      <div><button class="btn">Generate broadsheet</button></div>
+    </form>
+    <div class="table-wrap" id="broadsheet"></div>
+  </section></section>
+  </div>
+</div>
+</div>
+<script src="/js/api.js"></script><script>
+document.addEventListener('DOMContentLoaded', function () {
+  const navButtons = document.querySelectorAll('.nav-item');
+  const sections = document.querySelectorAll('.admin-section');
+  const sidebar = document.getElementById('adminSidebar');
+  const title = document.getElementById('sectionTitle');
+  const titles = { dashboard:'Dashboard overview', students:'Student management', teachers:'Teacher management', subjects:'Subject management', sessions:'Academic sessions', results:'Results and broadsheets', monitoring:'Submission Monitoring' };
+  navButtons.forEach(button => button.addEventListener('click', () => {
+    const key = button.dataset.section;
+    sections.forEach(section => { section.hidden = section.id !== 'section-' + key; });
+    navButtons.forEach(item => item.classList.toggle('active', item === button));
+    title.textContent = titles[key] || 'Administrator';
+    if (key === 'monitoring' && window.loadSubmissionMonitoring) window.loadSubmissionMonitoring();
+    sidebar.classList.remove('open');
+    window.scrollTo({ top:0, behavior:'smooth' });
+  }));
+  document.getElementById('sidebarToggle').addEventListener('click', () => sidebar.classList.toggle('open'));
+});
+</script>
+<script src="/js/admin.js"></script><script src="/js/submission-monitoring.js"></script>
+</body></html>

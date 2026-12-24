@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+.DS_Store
+backups/
+database/backups/
+*.sql.gz
+*.dump
+*.bak
+*.pem
+*.key
