@@ -6,7 +6,7 @@
 -- paid_date is the transaction date only; recorded_at remains an internal audit timestamp.
 
 ALTER TABLE users
-  MODIFY COLUMN role ENUM('Admin','Teacher','Student','FinanceOfficer') NOT NULL;
+  MODIFY COLUMN role ENUM('Admin','Teacher','Student') NOT NULL;
 
 CREATE TABLE IF NOT EXISTS fee_categories (
   id INT AUTO_INCREMENT PRIMARY KEY,
