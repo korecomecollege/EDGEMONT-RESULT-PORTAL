@@ -25,6 +25,11 @@ Independent result management application for Edgemont International School.
 
 Never use credentials, databases, backups, or production infrastructure belonging to another school. Do not commit `.env`, student records, database dumps, or private credentials.
 
+## Finance module (foundation)
+The Finance Portal is being added as an integrated module in the Edgemont administrator workspace. Its database foundation is provided by `database/migrations/20261224_finance_foundation.sql`; apply this migration to the dedicated `edgemont_results` database after taking a backup. The migration adds fee categories and class/session/term fee structures, student bills and line items, manual/online payment records, bill allocations, receipt numbering, gateway webhook idempotency records, finance audit logs, and the `FinanceOfficer` account role.
+
+The finance ledger is designed for NGN. Online gateway credentials and provider webhooks will be configured separately; do not store gateway secret keys in source control. A payment is not considered paid until the server verifies the gateway result. Confirmed transactions are not to be deleted; corrections must be represented by reversals or adjustments with an audit record.
+
 ## Deployment
 Deploy this repository as a separate application with its own environment variables and database. The application serves the frontend and API from the same origin.
 
