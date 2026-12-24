@@ -90,7 +90,10 @@ exports.account = async (q, s) => {
     if (!student) return s.status(404).json({ success: false, message: 'Student enrollment not found' });
     const [bills] = await db.query(
       `SELECT b.id,b.bill_number,b.status,b.issue_date,b.due_date,
-              COALESCE(SUM(i.line_amount),0) total
+              COALESCE(SUM(i.line_amount),0) total,
+              COALESCE((SELECT SUM(pa.amount) FROM student_bill_items bi
+                        JOIN payment_allocations pa ON pa.bill_item_id=bi.id
+                        WHERE bi.bill_id=b.id),0) allocated
        FROM student_bills b LEFT JOIN student_bill_items i ON i.bill_id=b.id
        WHERE b.enrollment_id=? GROUP BY b.id ORDER BY b.created_at DESC`,
       [enrollmentId]
@@ -104,7 +107,7 @@ exports.account = async (q, s) => {
     );
     const billed = bills.filter(x => x.status !== 'Cancelled' && x.status !== 'Draft').reduce((a,x)=>a+money(x.total),0);
     const paid = payments.filter(x=>x.status==='Confirmed').reduce((a,x)=>a+money(x.amount),0);
-    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total)})),
+    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total),allocated:money(x.allocated),outstanding:Math.max(0,money(x.total)-money(x.allocated))})),
       payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, balance: Math.max(0,billed-paid) });
   } catch (e) {
     console.error('Finance account:', e);
