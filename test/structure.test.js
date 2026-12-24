@@ -75,3 +75,20 @@ test('Express application can be loaded for local and Vercel hosting', () => {
   const app = require('../app');
   assert.equal(typeof app, 'function');
 });
+
+test('finance module exposes manual payment methods and dedicated access controls', () => {
+  const finance = fs.readFileSync(path.join(root, 'controllers/finance.js'), 'utf8');
+  const api = fs.readFileSync(path.join(root, 'routes/api.js'), 'utf8');
+  const page = fs.readFileSync(path.join(root, 'public/finance.html'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
+  for (const method of ['Cash', 'Transfer', 'POS']) assert.ok(finance.includes(method));
+  assert.match(finance, /Africa\\/Lagos/);
+  assert.match(finance, /payment_number/);
+  assert.match(finance, /receipt_number/);
+  assert.match(api, /roles\\('Admin','FinanceOfficer'\\)/);
+  assert.match(page, /name="payment_method"/);
+  assert.match(page, /value="Transfer"/);
+  assert.match(page, /value="Cash"/);
+  assert.match(page, /value="POS"/);
+  assert.match(script, /daily_total/);
+});
