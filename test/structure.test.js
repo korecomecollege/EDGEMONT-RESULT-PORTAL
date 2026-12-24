@@ -41,6 +41,12 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /ENUM\('Manual','Online'\)/);
   assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
   assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
+  assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
+  assert.match(financeMigration, /bank_transaction_reference VARCHAR\(120\) NULL/);
+  assert.match(financeMigration, /reported_paid_at DATETIME NULL/);
+  assert.match(financeMigration, /paid_at DATETIME NULL/);
+  assert.match(financeMigration, /recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP/);
+  assert.match(financeMigration, /verified_at DATETIME NULL/);
 });
 
 test('finance ledger supports NGN and keeps receipts unique per confirmed payment', () => {
