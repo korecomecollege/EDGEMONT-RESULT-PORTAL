@@ -6,6 +6,7 @@ const departments = ['Science', 'Arts', 'Commercial'];
 const classes = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 function validId(v) { return Number.isInteger(Number(v)) && Number(v) > 0; }
+function randomPin() { return String(crypto.randomInt(100000, 1000000)); }
 function classLevelIsJunior(classLevel) { return classLevel.startsWith('JSS'); }
 function scopeKey(classLevel, department) {
   return classLevel.startsWith('JSS') ? 'ALL' : department;
