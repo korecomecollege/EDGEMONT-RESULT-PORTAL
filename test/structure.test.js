@@ -122,7 +122,7 @@ test('finance allocates confirmed receipts to oldest bill items and tracks unapp
   assert.match(finance, /ORDER BY b\.issue_date,b\.id,i\.id/);
   assert.match(finance, /allocated_amount/);
   assert.match(finance, /unapplied_credit/);
-  assert.ok(finance.includes('GREATEST(0,i.line_amount-COALESCE(SUM(pa.amount),0))'));
+  assert.ok(finance.includes('GREATEST(0,i.line_amount-COALESCE(SUM(CASE WHEN allocation_payment.id IS NOT NULL THEN pa.amount ELSE 0 END),0))'));
   assert.match(page, /id="setupSection"/);
   assert.match(page, /id="feeStructureForm"/);
   assert.match(page, /id="billForm"/);
