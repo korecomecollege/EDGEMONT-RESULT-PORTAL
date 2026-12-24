@@ -62,7 +62,12 @@ exports.students = async (q, s) => {
               e.id enrollment_id,e.class_level,e.department,ac.session_name,
               COALESCE((SELECT SUM(i.line_amount) FROM student_bills b JOIN student_bill_items i ON i.bill_id=b.id
                         WHERE b.enrollment_id=e.id AND b.status IN ('Issued','PartiallyPaid','Paid')),0) billed,
-              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.enrollment_id=e.id AND p.status='Confirmed'),0) paid
+              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.enrollment_id=e.id AND p.status='Confirmed'),0) paid,
+              COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa
+                        JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed'
+                        JOIN student_bill_items bi ON bi.id=pa.bill_item_id
+                        JOIN student_bills b ON b.id=bi.bill_id
+                        WHERE b.enrollment_id=e.id),0) allocated
        FROM students st JOIN student_enrollments e ON e.student_id=st.id
        JOIN academic_sessions ac ON ac.id=e.session_id
        WHERE st.status='Active' AND e.is_current=1
@@ -70,7 +75,7 @@ exports.students = async (q, s) => {
        ORDER BY st.surname,st.first_name LIMIT 50`,
       [like]
     );
-    s.json({ success: true, students: students.map(x => ({ ...x, billed: money(x.billed), paid: money(x.paid), balance: Math.max(0, money(x.billed)-money(x.paid)) })) });
+    s.json({ success: true, students: students.map(x => ({ ...x, billed: money(x.billed), paid: money(x.paid), balance: Math.max(0, money(x.billed)-money(x.allocated)), allocated:money(x.allocated) })) });
   } catch (e) {
     console.error('Finance student search:', e);
     s.status(500).json({ success: false, message: 'Unable to search student accounts' });
