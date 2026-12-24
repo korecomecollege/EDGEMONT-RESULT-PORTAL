@@ -228,7 +228,7 @@ $('sf').onsubmit=async e=>{
   try{
     const d=await API.req('/api/admin/students',{method:'POST',body:JSON.stringify(body)});
     $('sm').textContent=`Registered ${d.admission_no}. Student username: ${d.admission_no}. Temporary PIN: ${d.pin}. Give these credentials to the student privately; the PIN is displayed only now.`;
-    e.target.reset();await refreshStudentSubjectChecks();
+    e.target.reset();fillSessionSelect('sessions',true);await refreshStudentSubjectChecks();
     await Promise.all([loadStudents(),loadDashboard()]);
   }catch(x){$('sm').textContent=x.message;}
 };
@@ -364,7 +364,7 @@ $('assignmentForm').onsubmit=async e=>{
   }catch(x){$('assignmentMessage').textContent=x.message;}
 };
 function resetAssignmentForm(){
-  $('assignmentForm').reset();$('assignmentForm').elements.id.value='';
+  $('assignmentForm').reset();$('assignmentForm').elements.id.value='';fillSessionSelect('assignmentSession');
   refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);$('assignmentSave').textContent='Save assignment';$('cancelAssignment').hidden=true;
 }
 $('cancelAssignment').onclick=resetAssignmentForm;
