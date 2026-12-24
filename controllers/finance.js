@@ -37,7 +37,7 @@ exports.dashboard = async (q, s) => {
       `SELECT COALESCE(SUM(i.line_amount-COALESCE(a.allocated,0)),0) amount
        FROM student_bill_items i
        JOIN student_bills b ON b.id=i.bill_id
-       LEFT JOIN (SELECT bill_item_id,SUM(amount) allocated FROM payment_allocations GROUP BY bill_item_id) a
+       LEFT JOIN (SELECT pa.bill_item_id,SUM(pa.amount) allocated FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' GROUP BY pa.bill_item_id) a
          ON a.bill_item_id=i.id
        WHERE b.status IN ('Issued','PartiallyPaid','Paid')`
     );
@@ -98,6 +98,7 @@ exports.account = async (q, s) => {
               COALESCE(SUM(i.line_amount),0) total,
               COALESCE((SELECT SUM(pa.amount) FROM student_bill_items bi
                         JOIN payment_allocations pa ON pa.bill_item_id=bi.id
+                        JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed'
                         WHERE bi.bill_id=b.id),0) allocated
        FROM student_bills b LEFT JOIN student_bill_items i ON i.bill_id=b.id
        WHERE b.enrollment_id=? GROUP BY b.id ORDER BY b.created_at DESC`,
@@ -169,10 +170,11 @@ exports.recordPayment = async (q, s) => {
     if (openBills.length && remainingCents > 0) {
       const [items] = await connection.query(
         `SELECT i.id bill_item_id,b.id bill_id,
-                GREATEST(0,i.line_amount-COALESCE(SUM(pa.amount),0)) outstanding
+                GREATEST(0,i.line_amount-COALESCE(SUM(CASE WHEN allocation_payment.id IS NOT NULL THEN pa.amount ELSE 0 END),0)) outstanding
          FROM student_bill_items i
          JOIN student_bills b ON b.id=i.bill_id
          LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id
+         LEFT JOIN payments allocation_payment ON allocation_payment.id=pa.payment_id AND allocation_payment.status='Confirmed'
          WHERE b.enrollment_id=? AND b.status IN ('Issued','PartiallyPaid')
          GROUP BY i.id,b.id,i.line_amount
          HAVING outstanding>0
@@ -197,7 +199,8 @@ exports.recordPayment = async (q, s) => {
          SET status=CASE
            WHEN (SELECT COALESCE(SUM(i.line_amount),0) FROM student_bill_items i WHERE i.bill_id=b.id)
              <= (SELECT COALESCE(SUM(pa.amount),0) FROM student_bill_items i
-                 LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id WHERE i.bill_id=b.id)
+                 LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id
+                 LEFT JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id)
            THEN 'Paid' ELSE 'PartiallyPaid' END
          WHERE b.enrollment_id=? AND b.status IN ('Issued','PartiallyPaid')`,
         [enrollmentId]
@@ -225,6 +228,27 @@ exports.recordPayment = async (q, s) => {
   }
 };
 
+exports.reversePayment = async (q, s) => {
+  const paymentId = Number(q.params.paymentId);
+  const reason = String(q.body?.reason || '').trim();
+  if (!Number.isSafeInteger(paymentId) || paymentId < 1 || reason.length < 8 || reason.length > 500) return s.status(400).json({ success: false, message: 'A valid payment and a reversal reason of at least 8 characters are required.' });
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[payment]] = await connection.query('SELECT id,payment_number,status,enrollment_id,amount FROM payments WHERE id=? FOR UPDATE', [paymentId]);
+    if (!payment) { await connection.rollback(); return s.status(404).json({ success: false, message: 'Payment not found.' }); }
+    if (payment.status !== 'Confirmed') { await connection.rollback(); return s.status(409).json({ success: false, message: 'Only confirmed payments can be reversed. This payment is already ' + payment.status + '.' }); }
+    const [affectedBills] = await connection.query('SELECT DISTINCT b.id FROM payment_allocations pa JOIN student_bill_items i ON i.id=pa.bill_item_id JOIN student_bills b ON b.id=i.bill_id WHERE pa.payment_id=? FOR UPDATE', [paymentId]);
+    await connection.query("UPDATE payments SET status='Reversed' WHERE id=? AND status='Confirmed'", [paymentId]);
+    for (const bill of affectedBills) {
+      await connection.query("UPDATE student_bills b SET status=CASE WHEN COALESCE((SELECT SUM(i.line_amount) FROM student_bill_items i WHERE i.bill_id=b.id),0)<=COALESCE((SELECT SUM(pa.amount) FROM student_bill_items i JOIN payment_allocations pa ON pa.bill_item_id=i.id JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id),0) THEN 'Paid' WHEN COALESCE((SELECT SUM(pa.amount) FROM student_bill_items i JOIN payment_allocations pa ON pa.bill_item_id=i.id JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id),0)>0 THEN 'PartiallyPaid' ELSE 'Issued' END WHERE b.id=? AND b.status IN ('Issued','PartiallyPaid','Paid')", [bill.id]);
+    }
+    await connection.query('INSERT INTO financial_audit_logs(user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)', [q.user.id, 'PAYMENT_REVERSED', 'payment', String(paymentId), JSON.stringify({ payment_number: payment.payment_number, amount: money(payment.amount), enrollment_id: payment.enrollment_id, reason, affected_bill_ids: affectedBills.map(x => Number(x.id)) })]);
+    await connection.commit();
+    return s.json({ success: true, payment_id: paymentId, status: 'Reversed', message: 'Payment reversed. The original payment, receipt and allocation history have been retained.' });
+  } catch (e) { await connection.rollback(); console.error('Finance payment reversal:', e); return s.status(500).json({ success: false, message: 'Unable to reverse payment.' }); }
+  finally { connection.release(); }
+};
 exports.receipt = async (q, s) => {
   try {
     const [[receipt]] = await db.query(
