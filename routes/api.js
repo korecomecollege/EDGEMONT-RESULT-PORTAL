@@ -18,6 +18,7 @@ r.post('/finance/accounts/:enrollmentId/bills', auth, roles('Admin'), financeMan
 r.get('/finance/students', auth, roles('Admin'), finance.students);
 r.get('/finance/accounts/:enrollmentId', auth, roles('Admin'), finance.account);
 r.post('/finance/payments', auth, roles('Admin'), finance.recordPayment);
+r.post('/finance/payments/:paymentId/reverse', auth, roles('Admin'), finance.reversePayment);
 r.get('/finance/receipts/:paymentId', auth, roles('Admin'), finance.receipt);
 r.get('/auth/me', auth, a.me);
 
