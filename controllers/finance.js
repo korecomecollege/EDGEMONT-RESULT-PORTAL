@@ -112,8 +112,10 @@ exports.account = async (q, s) => {
     );
     const billed = bills.filter(x => x.status !== 'Cancelled' && x.status !== 'Draft').reduce((a,x)=>a+money(x.total),0);
     const paid = payments.filter(x=>x.status==='Confirmed').reduce((a,x)=>a+money(x.amount),0);
+    const allocated = bills.reduce((a,x)=>a+money(x.allocated),0);
     s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total),allocated:money(x.allocated),outstanding:Math.max(0,money(x.total)-money(x.allocated))})),
-      payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, balance: Math.max(0,billed-paid) });
+      payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, allocated,
+      unapplied_credit:Math.max(0,paid-allocated), balance: Math.max(0,billed-allocated) });
   } catch (e) {
     console.error('Finance account:', e);
     s.status(500).json({ success: false, message: 'Unable to load student account' });
@@ -213,7 +215,7 @@ exports.recordPayment = async (q, s) => {
     await connection.commit();
     s.status(201).json({ success: true, payment_id: insert.insertId, payment_number: paymentNumber,
       receipt_number: receiptNumber, amount, payment_method: method, paid_date: paidDate,
-      message: 'Payment recorded and receipt number generated.' });
+      message: 'Payment recorded, allocated to outstanding bills where available, and receipt generated.' });
   } catch (e) {
     await connection.rollback();
     console.error('Finance payment:', e);
