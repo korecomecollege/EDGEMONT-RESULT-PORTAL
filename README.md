@@ -1,5 +1,29 @@
 # EDGEMONT INTERNATIONAL SCHOOL — Result Portal
 
-This repository contains the independent Edgemont International School result portal. It is being adapted from a separate school result application. Edgemont uses JSS1–JSS3 without departments and SS1–SS3 with Science, Arts, and Commercial departments. No class arms are used.
+Independent result management application for Edgemont International School.
 
-The application must use Edgemont's own database credentials and deployment environment. Never reuse credentials, database connections, or live infrastructure belonging to another school.
+## Academic structure
+- Junior Secondary: JSS1, JSS2 and JSS3. No arms or departments.
+- Senior Secondary: SS1, SS2 and SS3. No arms; each class is separated into Science, Arts and Commercial.
+
+## Core features
+- Student admission numbers generated in the format EDGEMONT00001.
+- Student PIN-based result access.
+- Teacher subject assignments, draft score entry and result submission.
+- Administrator review, approval and publication.
+- Class-teacher assignment and comments.
+- Class-specific subject allocation and submission monitoring.
+- Student result downloads and class broadsheets.
+
+## Setup
+1. Create a dedicated Edgemont MySQL-compatible database (TiDB Cloud is supported).
+2. Copy `.env.example` to `.env` and provide Edgemont-only credentials and a unique JWT secret.
+3. Import `database/schema.sql` into the Edgemont database.
+4. Install dependencies with `npm install`.
+5. Create the first administrator using the provided setup process.
+6. Start locally with `npm start`.
+
+Never use credentials, databases, backups, or production infrastructure belonging to another school. Do not commit `.env`, student records, database dumps, or private credentials.
+
+## Deployment
+Deploy this repository as a separate application with its own environment variables and database. The application serves the frontend and API from the same origin.
