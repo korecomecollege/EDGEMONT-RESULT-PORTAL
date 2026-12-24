@@ -221,7 +221,7 @@ $('sf').elements.session_id.onchange=()=>refreshStudentSubjectChecks().catch(e=>
 $('studentFilters').onsubmit=async e=>{e.preventDefault();try{await loadStudents();}catch(x){$('studentList').textContent=x.message;}};
 $('clearStudentFilters').onclick=()=>setTimeout(()=>loadStudents().catch(e=>$('studentList').textContent=e.message),0);
 
-$('sf').elements.department.onchange=e=>renderSubjectChecks('subjects',e.target.value);
+
 $('sf').onsubmit=async e=>{
   e.preventDefault();const body=Object.fromEntries(new FormData(e.target));body.subject_ids=checkedIds('subjects');
   try{
@@ -333,7 +333,7 @@ async function loadAssignments(){
   $('assignmentList').innerHTML=table(
     ['Teacher','Subject','Class','Department','Session','Actions'],
     d.assignments.map(x=>[
-      esc(`${x.surname} ${x.first_name} (${x.staff_no})`),esc(x.subject_name),esc(x.class_level),esc(x.department),esc(x.session_name),
+      esc(`${x.surname} ${x.first_name} (${x.staff_no})`),esc(x.subject_name),esc(x.class_level),esc(x.department||'—'),esc(x.session_name),
       `<button class="btn light small" onclick="editAssignment(${Number(x.id)})">Edit</button>
        <button class="btn light small" onclick="removeAssignment(${Number(x.id)})">Remove</button>`
     ])
@@ -394,7 +394,7 @@ $('subjectForm').onsubmit=async e=>{
   const body={subject_name:f.elements.subject_name.value.trim(),is_active:$('subjectActive').checked,departments:allocations};
   try{
     const d=await API.req(id?'/api/admin/subjects/'+id:'/api/admin/subjects',{method:id?'PUT':'POST',body:JSON.stringify(body)});
-    $('subjectMessage').textContent=d.message;resetSubjectForm();await Promise.all([loadSubjects(),loadLookups()]);refreshAssignmentSubjects();
+    $('subjectMessage').textContent=d.message;resetSubjectForm();await Promise.all([loadSubjects(),loadLookups()]);refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);
   }catch(x){$('subjectMessage').textContent=x.message;}
 };
 function resetSubjectForm(){
@@ -597,16 +597,16 @@ async function loadClassSubjectSessions(){
   if(active) $('classSubjectSession').value=String(active.id);
 }
 async function loadClassSubjectChoices(){
-  const params=new URLSearchParams({session_id:$('classSubjectSession').value,class_level:$('classSubjectLevel').value,department:$('classSubjectDepartment').value});
+  const classLevel=$('classSubjectLevel').value;syncDepartmentControl($('classSubjectLevel'),$('classSubjectDepartment'));const params=new URLSearchParams({session_id:$('classSubjectSession').value,class_level:classLevel,department:classLevel.startsWith('JSS')?'':$('classSubjectDepartment').value});
   const d=await API.req('/api/admin/class-subjects?'+params);
   $('classSubjectMeta').textContent=`Current students in this group: ${d.enrollment_count}. Select the subjects this group should take.`;
-  $('classSubjectChoices').innerHTML=(d.available||[]).map(x=>`<label class="checkline"><input type="checkbox" class="class-subject-choice" value="${Number(x.id)}" ${d.selected.includes(Number(x.id))?'checked':''}> ${esc(x.subject_name)} ${Number(x.is_compulsory)?'(Department compulsory)':''}</label>`).join('')||'No active subjects are allocated to this department.';
+  $('classSubjectChoices').innerHTML=(d.available||[]).map(x=>`<label class="checkline"><input type="checkbox" class="class-subject-choice" value="${Number(x.id)}" ${d.selected.includes(Number(x.id))?'checked':''}> ${esc(x.subject_name)} ${Number(x.is_compulsory)?'(Department compulsory)':''}</label>`).join('')||'No active subjects are available for this class.';
   $('classSubjectMessage').textContent='';
 }
 $('loadClassSubjects').onclick=()=>loadClassSubjectChoices().catch(e=>$('classSubjectMessage').textContent=e.message);
 $('saveClassSubjects').onclick=async()=>{
   const subject_ids=[...document.querySelectorAll('.class-subject-choice:checked')].map(x=>Number(x.value));
-  const body={session_id:Number($('classSubjectSession').value),class_level:$('classSubjectLevel').value,department:$('classSubjectDepartment').value,subject_ids};
+  const body={session_id:Number($('classSubjectSession').value),class_level:$('classSubjectLevel').value,department:$('classSubjectLevel').value.startsWith('JSS')?'':$('classSubjectDepartment').value,subject_ids};
   if(!confirm('Save this class subject list? Existing scores, grades, comments and publication records will not be changed.'))return;
   try{
     const d=await API.req('/api/admin/class-subjects',{method:'PUT',body:JSON.stringify(body)});
