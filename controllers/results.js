@@ -230,7 +230,7 @@ exports.studentResults = async (q, s) => {
     if (!sessionId) return s.status(404).json({ success:false,message:'No academic enrollment is linked to this student account.' });
     const [[student]] = await db.query(
       `SELECT st.admission_no,st.surname,st.first_name,st.other_names,
-              e.class_level,e.department,,ac.session_name
+              e.class_level,e.department,ac.session_name
        FROM students st JOIN student_enrollments e ON e.student_id=st.id
        JOIN academic_sessions ac ON ac.id=e.session_id
        WHERE st.id=? AND e.session_id=? LIMIT 1`,
@@ -363,7 +363,7 @@ exports.adminStudentResult = async (q, s) => {
   try {
     const [[student]] = await db.query(
       `SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,
-              e.id enrollment_id,e.class_level,e.department,,e.session_id,
+              e.id enrollment_id,e.class_level,e.department,e.session_id,
               ac.session_name,t.term_name
        FROM students st
        JOIN student_enrollments e ON e.student_id=st.id
@@ -435,7 +435,7 @@ exports.adminStudentResultLookup = async (q, s) => {
   if(search.length<2&&!studentId)return s.status(400).json({success:false,message:'Enter at least two characters of the student name or admission number.'});
   try{
     if(!studentId){
-      const [students]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,e.id enrollment_id,e.class_level,e.department,,ac.session_name
+      const [students]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,e.id enrollment_id,e.class_level,e.department,ac.session_name
       FROM students st JOIN student_enrollments e ON e.student_id=st.id JOIN academic_sessions ac ON ac.id=e.session_id
       WHERE st.status='Active' AND e.session_id=? AND (
         CONCAT_WS(' ',st.surname,st.first_name,st.other_names) LIKE ?
@@ -447,7 +447,7 @@ exports.adminStudentResultLookup = async (q, s) => {
       await db.query('INSERT INTO audit_logs(user_id,action,entity_type,details) VALUES(?,?,?,?)',[q.user.id,'ADMIN_SEARCH_STUDENT_RESULT','StudentResult',JSON.stringify({search,session_id:sessionId,term_id:termId,matches:students.length})]);
       return s.json({success:true,students});
     }
-    const [[student]]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,e.id enrollment_id,e.class_level,e.department,,ac.session_name
+    const [[student]]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,e.id enrollment_id,e.class_level,e.department,ac.session_name
       FROM students st JOIN student_enrollments e ON e.student_id=st.id JOIN academic_sessions ac ON ac.id=e.session_id
       WHERE st.id=? AND st.status='Active' AND e.session_id=? LIMIT 1`,[studentId,sessionId]);
     if(!student)return s.status(404).json({success:false,message:'Student not found in the selected academic session.'});
