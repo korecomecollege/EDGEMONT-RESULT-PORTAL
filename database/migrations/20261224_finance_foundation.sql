@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS payment_allocations (
   UNIQUE KEY uq_payment_bill_item (payment_id,bill_item_id),
   KEY idx_allocation_bill_item (bill_item_id),
   CONSTRAINT fk_allocation_payment FOREIGN KEY (payment_id) REFERENCES payments(id),
-  CONSTRAINT fk_allocation_bill_item FOREIGN KEY (bill_item_id) REFERENCES student_bill_items(id),
+  CONSTRAINT fk_allocation_bill_item FOREIGN KEY (bill_item_id) REFERENCES student_bill_items(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS payment_receipts (
