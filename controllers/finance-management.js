@@ -182,3 +182,28 @@ exports.generateBill = async (req, res) => {
     connection.release();
   }
 };
+
+exports.adjustBillItem = async (req, res) => {
+ const itemId=Number(req.params.billItemId), type=req.body?.adjustment_type, amount=Number(req.body?.amount), reason=String(req.body?.reason||'').trim();
+ if(!Number.isSafeInteger(itemId)||itemId<1||!['Discount','Waiver'].includes(type)||!Number.isFinite(amount)||amount<=0||amount>9999999999.99||Math.round(amount*100)!==amount*100||reason.length<8||reason.length>500) return res.status(400).json({success:false,message:'Enter a valid discount or waiver amount and a reason of at least 8 characters.'});
+ const connection=await db.getConnection();
+ try {
+  await connection.beginTransaction();
+  const [[item]]=await connection.query('SELECT i.id,i.bill_id,i.description,i.line_amount,b.status,b.bill_number FROM student_bill_items i JOIN student_bills b ON b.id=i.bill_id WHERE i.id=? FOR UPDATE',[itemId]);
+  if(!item){await connection.rollback();return res.status(404).json({success:false,message:'Bill item not found.'});}
+  if(!['Issued','PartiallyPaid','Paid'].includes(item.status)){await connection.rollback();return res.status(409).json({success:false,message:'Only issued bills can be adjusted.'});}
+  const [[allocation]]=await connection.query("SELECT COALESCE(SUM(pa.amount),0) allocated FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE pa.bill_item_id=?",[itemId]);
+  const original=Number(item.line_amount), allocated=Number(allocation.allocated), outstanding=Math.max(0,Math.round((original-allocated)*100)/100);
+  if(amount>outstanding+0.000001){await connection.rollback();return res.status(409).json({success:false,message:'Adjustment exceeds this bill item outstanding balance of NGN '+outstanding.toFixed(2)+'.'});}
+  const adjusted=Math.round((original-amount)*100)/100;
+  await connection.query('UPDATE student_bill_items SET line_amount=? WHERE id=?',[adjusted,itemId]);
+  const [inserted]=await connection.query('INSERT INTO bill_adjustments(bill_id,bill_item_id,adjustment_type,amount,original_line_amount,adjusted_line_amount,reason,created_by) VALUES(?,?,?,?,?,?,?,?)',[item.bill_id,itemId,type,amount,original,adjusted,reason,req.user.id]);
+  const [[totals]]=await connection.query("SELECT COALESCE(SUM(i.line_amount),0) total,COALESCE(SUM((SELECT SUM(pa.amount) FROM payment_allocations pa JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE pa.bill_item_id=i.id)),0) allocated FROM student_bill_items i WHERE i.bill_id=?",[item.bill_id]);
+  const total=Number(totals.total), paid=Number(totals.allocated), status=paid>=total?'Paid':paid>0?'PartiallyPaid':'Issued';
+  await connection.query('UPDATE student_bills SET status=? WHERE id=?',[status,item.bill_id]);
+  await audit(connection,req.user.id,type.toUpperCase()+'_APPLIED','bill_adjustment',inserted.insertId,{bill_number:item.bill_number,bill_id:item.bill_id,bill_item_id:itemId,description:item.description,amount,original_line_amount:original,adjusted_line_amount:adjusted,reason});
+  await connection.commit();
+  return res.status(201).json({success:true,adjustment_id:inserted.insertId,adjustment_type:type,amount,adjusted_line_amount:adjusted,bill_total:total,bill_status:status,message:type+' applied successfully. The adjustment and reason have been recorded.'});
+ } catch(error){await connection.rollback();console.error('Finance bill adjustment:',error);return res.status(500).json({success:false,message:'Unable to apply bill adjustment.'});}
+ finally{connection.release();}
+};
