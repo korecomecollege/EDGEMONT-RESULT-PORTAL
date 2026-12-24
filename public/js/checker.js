@@ -38,20 +38,8 @@ function buildResult(data) {
     border:1px solid #d5dce5;
   `;
 
-  // School logo
-  const logo = document.createElement('img');
-  logo.src = '/images/korecome-logo.png';
-  logo.alt = 'KORECOME logo';
-  logo.style.cssText =
-    'width:105px;height:105px;object-fit:contain;display:block;margin:0 auto 14px;flex-shrink:0;';
-  sheet.appendChild(logo);
-
-  addText(sheet, 'h2', 'KORECOME COMPREHENSIVE COLLEGE').style.cssText =
+  addText(sheet, 'h2', 'EDGEMONT INTERNATIONAL SCHOOL').style.cssText =
     'text-align:center;color:#176b3a;margin:5px 0 8px;font-size:25px;letter-spacing:.03em;';
-  addText(sheet, 'p', '69, Celestial Road, General Bus Stop, LASU/ISHERI Road, Igando, Lagos State.').style.cssText =
-    'text-align:center;margin:3px 0;font-size:12px;color:#334155;';
-  addText(sheet, 'p', 'Email: korecomecollege@gmail.com').style.cssText =
-    'text-align:center;margin:3px 0 8px;font-size:12px;color:#334155;';
 
   addText(sheet, 'h3', 'STUDENT ACADEMIC RESULT').style.cssText =
     'text-align:center;margin:10px 0 30px;padding:10px 0;border-top:2px solid #176b3a;border-bottom:2px solid #176b3a;font-size:19px;letter-spacing:.06em;';
@@ -75,7 +63,6 @@ function buildResult(data) {
 
   const className = [
     student.class_level,
-    student.arm
   ].filter(Boolean).join(' ');
 
   [
@@ -207,7 +194,7 @@ sheet.appendChild(comments);
   addText(
     sheet,
     'p',
-    'This result was retrieved from the KORECOME Comprehensive College result portal.',
+    'This result was retrieved from the EDGEMONT INTERNATIONAL SCHOOL Comprehensive College result portal.',
     'result-footer'
   ).style.cssText =
     'text-align:center;font-size:11px;color:#666;margin-top:auto;padding-top:30px;';
@@ -296,7 +283,7 @@ document.getElementById('downloadPNG').onclick = async () => {
     const canvas = await captureResult();
     const link = document.createElement('a');
 
-    link.download = `KORECOME-Result-${currentStudent.admission_no}.png`;
+    link.download = `EDGEMONT INTERNATIONAL SCHOOL-Result-${currentStudent.admission_no}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
 
@@ -329,7 +316,7 @@ document.getElementById('downloadPDF').onclick = async () => {
 
     pdf.addImage(image, 'PNG', margin, margin, width, height);
 
-    pdf.save(`KORECOME-Result-${currentStudent.admission_no}.pdf`);
+    pdf.save(`EDGEMONT INTERNATIONAL SCHOOL-Result-${currentStudent.admission_no}.pdf`);
 
     message.textContent = 'PDF download ready.';
 
