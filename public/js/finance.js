@@ -7,7 +7,7 @@ const dateToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',yea
 $('paidDate').value=dateToday();
 $('logout').onclick=$('logoutTop').onclick=()=>API.logout();
 function showSection(which){const overview=which==='overview';$('overviewSection').hidden=!overview;$('accountsSection').hidden=overview;$('pageTitle').textContent=overview?'Finance overview':'Student accounts';$('navOverview').classList.toggle('active',overview);$('navAccounts').classList.toggle('active',!overview);}
-$('navOverview').onclick=()=>showSection('overview');$('navAccounts').onclick=()=>showSection('accounts');
+$('navOverview').onclick=$('mobileOverview').onclick=()=>showSection('overview');$('navAccounts').onclick=$('mobileAccounts').onclick=()=>showSection('accounts');
 async function loadDashboard(){
  const d=await API.req('/api/finance/dashboard');
  $('dailyTotal').textContent=naira(d.daily_total);$('dailyCount').textContent=d.transaction_count+' confirmed transactions';
