@@ -198,7 +198,7 @@ exports.recordPayment = async (q, s) => {
         `UPDATE student_bills b
          SET status=CASE
            WHEN (SELECT COALESCE(SUM(i.line_amount),0) FROM student_bill_items i WHERE i.bill_id=b.id)
-             <= (SELECT COALESCE(SUM(pa.amount),0) FROM student_bill_items i
+             <= (SELECT COALESCE(SUM(CASE WHEN p.id IS NOT NULL THEN pa.amount ELSE 0 END),0) FROM student_bill_items i
                  LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id
                  LEFT JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id)
            THEN 'Paid' ELSE 'PartiallyPaid' END
@@ -238,7 +238,7 @@ exports.reversePayment = async (q, s) => {
     const [[payment]] = await connection.query('SELECT id,payment_number,status,enrollment_id,amount FROM payments WHERE id=? FOR UPDATE', [paymentId]);
     if (!payment) { await connection.rollback(); return s.status(404).json({ success: false, message: 'Payment not found.' }); }
     if (payment.status !== 'Confirmed') { await connection.rollback(); return s.status(409).json({ success: false, message: 'Only confirmed payments can be reversed. This payment is already ' + payment.status + '.' }); }
-    const [affectedBills] = await connection.query('SELECT DISTINCT b.id FROM payment_allocations pa JOIN student_bill_items i ON i.id=pa.bill_item_id JOIN student_bills b ON b.id=i.bill_id WHERE pa.payment_id=? FOR UPDATE', [paymentId]);
+    const [affectedBills] = await connection.query('SELECT b.id FROM student_bills b WHERE EXISTS (SELECT 1 FROM student_bill_items i JOIN payment_allocations pa ON pa.bill_item_id=i.id WHERE i.bill_id=b.id AND pa.payment_id=?) FOR UPDATE', [paymentId]);
     await connection.query("UPDATE payments SET status='Reversed' WHERE id=? AND status='Confirmed'", [paymentId]);
     for (const bill of affectedBills) {
       await connection.query("UPDATE student_bills b SET status=CASE WHEN COALESCE((SELECT SUM(i.line_amount) FROM student_bill_items i WHERE i.bill_id=b.id),0)<=COALESCE((SELECT SUM(pa.amount) FROM student_bill_items i JOIN payment_allocations pa ON pa.bill_item_id=i.id JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id),0) THEN 'Paid' WHEN COALESCE((SELECT SUM(pa.amount) FROM student_bill_items i JOIN payment_allocations pa ON pa.bill_item_id=i.id JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed' WHERE i.bill_id=b.id),0)>0 THEN 'PartiallyPaid' ELSE 'Issued' END WHERE b.id=? AND b.status IN ('Issued','PartiallyPaid','Paid')", [bill.id]);
@@ -252,12 +252,12 @@ exports.reversePayment = async (q, s) => {
 exports.receipt = async (q, s) => {
   try {
     const [[receipt]] = await db.query(
-      `SELECT r.receipt_number,r.issued_at,p.payment_number,p.amount,p.currency,p.payment_method,p.paid_date,p.narration,
+      `SELECT r.receipt_number,r.issued_at,p.payment_number,p.amount,p.currency,p.payment_method,p.paid_date,p.narration,p.status,
               st.admission_no,st.surname,st.first_name,st.other_names,e.class_level,e.department,ac.session_name
        FROM payment_receipts r JOIN payments p ON p.id=r.payment_id
        JOIN students st ON st.id=p.student_id JOIN student_enrollments e ON e.id=p.enrollment_id
        JOIN academic_sessions ac ON ac.id=e.session_id
-       WHERE p.id=? AND p.status='Confirmed'`,
+       WHERE p.id=?`,
       [Number(q.params.paymentId)]
     );
     if (!receipt) return s.status(404).json({ success: false, message: 'Receipt not found' });
