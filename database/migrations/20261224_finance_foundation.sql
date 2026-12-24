@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS fee_structures (
   CONSTRAINT fk_fee_structure_session FOREIGN KEY (session_id) REFERENCES academic_sessions(id),
   CONSTRAINT fk_fee_structure_term FOREIGN KEY (term_id) REFERENCES terms(id),
   CONSTRAINT fk_fee_structure_category FOREIGN KEY (fee_category_id) REFERENCES fee_categories(id),
-  CONSTRAINT fk_fee_structure_creator FOREIGN KEY (created_by) REFERENCES users(id),
+  CONSTRAINT fk_fee_structure_creator FOREIGN KEY (created_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS student_bills (
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS student_bill_items (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   KEY idx_bill_items_bill (bill_id),
   CONSTRAINT fk_bill_item_bill FOREIGN KEY (bill_id) REFERENCES student_bills(id),
-  CONSTRAINT fk_bill_item_category FOREIGN KEY (fee_category_id) REFERENCES fee_categories(id),
+  CONSTRAINT fk_bill_item_category FOREIGN KEY (fee_category_id) REFERENCES fee_categories(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS payments (
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS payments (
   CONSTRAINT fk_payment_student FOREIGN KEY (student_id) REFERENCES students(id),
   CONSTRAINT fk_payment_enrollment FOREIGN KEY (enrollment_id) REFERENCES student_enrollments(id),
   CONSTRAINT fk_payment_creator FOREIGN KEY (created_by) REFERENCES users(id),
-  CONSTRAINT fk_payment_verifier FOREIGN KEY (verified_by) REFERENCES users(id),
+  CONSTRAINT fk_payment_verifier FOREIGN KEY (verified_by) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS payment_allocations (
@@ -117,7 +117,6 @@ CREATE TABLE IF NOT EXISTS payment_allocations (
   KEY idx_allocation_bill_item (bill_item_id),
   CONSTRAINT fk_allocation_payment FOREIGN KEY (payment_id) REFERENCES payments(id),
   CONSTRAINT fk_allocation_bill_item FOREIGN KEY (bill_item_id) REFERENCES student_bill_items(id),
-  CONSTRAINT chk_allocation_amount CHECK (amount > 0)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS payment_receipts (
