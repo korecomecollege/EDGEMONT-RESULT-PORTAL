@@ -206,6 +206,7 @@ exports.updateStudent = async (q, s) => {
       [surname.trim(),first_name.trim(),other_names.trim(),gender,q.params.id]);
     await c.query('UPDATE student_enrollments SET class_level=?,department=? WHERE id=?',
       [class_level,normalizedDepartment,enrollment.id]);
+    if(placementChanged) await c.query('DELETE FROM class_teacher_comments WHERE enrollment_id=?',[enrollment.id]);
     if(subjectsChanged){
       await c.query('DELETE FROM student_subjects WHERE enrollment_id=?',[enrollment.id]);
       for(const id of ids)await c.query('INSERT INTO student_subjects(enrollment_id,subject_id) VALUES(?,?)',[enrollment.id,id]);
