@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
+const financeMigration = fs.readFileSync(path.join(root, 'database/migrations/20261224_finance_foundation.sql'), 'utf8');
 
 test('Edgemont schema uses its own database and all six class levels', () => {
   assert.match(schema, /CREATE DATABASE IF NOT EXISTS edgemont_results/);
@@ -12,7 +13,7 @@ test('Edgemont schema uses its own database and all six class levels', () => {
   for (const level of ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3']) {
     assert.ok(schema.includes(level), level + ' must exist in the schema');
   }
-  assert.doesNotMatch(schema, /arm\\s+ENUM/i);
+  assert.doesNotMatch(schema, /arm\s+ENUM/i);
   assert.doesNotMatch(schema, /korecome/i);
 });
 
@@ -24,6 +25,28 @@ test('JSS and SS class allocations have explicit non-null scope keys', () => {
   const classTeachers = schema.split('CREATE TABLE class_teacher_assignments(')[1].split(') ENGINE=InnoDB')[0];
   assert.ok(classSubjects.includes('scope_key VARCHAR(20) NOT NULL'));
   assert.ok(classTeachers.includes('scope_key VARCHAR(20) NOT NULL'));
+});
+
+test('finance migration adds scoped fee structures, student bills and payment allocation ledger', () => {
+  for (const table of [
+    'fee_categories', 'fee_structures', 'student_bills', 'student_bill_items',
+    'payments', 'payment_allocations', 'payment_receipts',
+    'payment_gateway_events', 'financial_audit_logs'
+  ]) {
+    assert.match(financeMigration, new RegExp('CREATE TABLE IF NOT EXISTS ' + table + '\\b'), table);
+  }
+  assert.match(financeMigration, /UNIQUE KEY uq_student_bill_period/);
+  assert.match(financeMigration, /UNIQUE KEY uq_payment_provider_reference/);
+  assert.match(financeMigration, /UNIQUE KEY uq_gateway_event/);
+  assert.match(financeMigration, /ENUM\('Manual','Online'\)/);
+  assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
+  assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
+});
+
+test('finance ledger supports NGN and keeps receipts unique per confirmed payment', () => {
+  assert.match(financeMigration, /currency CHAR\(3\) NOT NULL DEFAULT 'NGN'/);
+  assert.match(financeMigration, /receipt_number VARCHAR\(40\) NOT NULL UNIQUE/);
+  assert.match(financeMigration, /payment_id BIGINT NOT NULL UNIQUE/);
 });
 
 test('admin controller exposes Edgemont class allocation workflows', () => {
