@@ -682,3 +682,20 @@ exports.saveClassSubjects = async (q,s) => {
   }catch(e){await c.rollback();console.error(e);s.status(400).json({success:false,message:e.message||'Unable to save class subjects.'});}
   finally{c.release();}
 };
+
+exports.addFinanceOfficer = async (q, s) => {
+  const username = String(q.body?.username || '').trim();
+  const password = String(q.body?.password || '');
+  if (!/^[A-Za-z0-9._-]{4,80}$/.test(username) || password.length < 12) {
+    return s.status(400).json({ success: false, message: 'Use a 4–80 character username and a password of at least 12 characters.' });
+  }
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    await db.query("INSERT INTO users(username,password_hash,role,status) VALUES(?,?,'FinanceOfficer','Active')", [username, hash]);
+    s.status(201).json({ success: true, message: 'Finance Officer account created. Share the login credentials securely.' });
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return s.status(409).json({ success: false, message: 'That username is already in use.' });
+    console.error(e);
+    s.status(500).json({ success: false, message: 'Unable to create Finance Officer account.' });
+  }
+};
