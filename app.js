@@ -1,5 +1,10 @@
 const express=require('express'),path=require('path'),helmet=require('helmet'),cors=require('cors'),rateLimit=require('express-rate-limit');
 const app=express();
+
+// Vercel runs Express behind its reverse proxy. Trust the immediate proxy so
+// express-rate-limit can safely read the forwarded client IP address.
+app.set('trust proxy', 1);
+
 app.use(helmet({contentSecurityPolicy:false}));
 app.use(cors());
 app.use(express.json({limit:'1mb'}));
