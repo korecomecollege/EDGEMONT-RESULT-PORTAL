@@ -12,3 +12,49 @@
   input,select,textarea{min-height:35px;padding:6px 8px;font-size:13px}
   .score-sheet input.score-input{min-width:70px;min-height:35px;font-size:13px}
 }
+
+
+/* EDGEMONT INTERNATIONAL SCHOOL — visual identity */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap');
+:root{
+  --brand-forest:#123F2F;
+  --brand-green:#176B45;
+  --brand-lemon:#E8F36A;
+  --brand-orange:#E97835;
+  --brand-cream:#F7F3E8;
+  --brand-white:#FFFFFF;
+  --brand-ink:#20332A;
+  --brand-muted:#68776E;
+  --brand-border:#E4E8DF;
+  --primary-green:var(--brand-forest);
+  --dark-green:#0B3023;
+  --text:var(--brand-ink);
+  --light-bg:#FBFCF8;
+  --border:var(--brand-border);
+}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',Arial,sans-serif;background:var(--light-bg);color:var(--brand-ink)}
+h1,h2,h3,h4,.eyebrow,.sidebar-brand strong{font-family:'Sora','DM Sans',sans-serif}
+h1,h2,h3{color:var(--brand-forest);letter-spacing:-.025em}
+.eyebrow{color:var(--brand-green);letter-spacing:.13em}
+.card,.panel{border-color:var(--brand-border);box-shadow:0 12px 34px rgba(18,63,47,.07)}
+.btn{background:var(--brand-forest);border-radius:9px;transition:background .18s ease,transform .18s ease}
+.btn:hover{background:var(--brand-green);transform:translateY(-1px)}
+.btn.light,.light{background:var(--brand-cream);color:var(--brand-forest);border:1px solid #E8E1D0}
+.btn.accent,.btn:focus-visible{outline-color:var(--brand-lemon)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(232,243,106,.9);outline-offset:2px}
+input:focus,select:focus,textarea:focus{border-color:var(--brand-green);box-shadow:0 0 0 3px rgba(23,107,69,.10);outline:0}
+th{background:var(--brand-forest);color:#fff}
+.subject-chip{background:var(--brand-cream);color:var(--brand-forest)}
+.stats b{color:var(--brand-green)}
+/* Consistent school crest placement on public-facing screens */
+.brand-logo{display:block;width:82px;height:82px;object-fit:contain;margin:0 auto 18px}
+.auth:before,.center:before,.wrap>header:before{
+  content:"";display:block;width:76px;height:76px;flex:0 0 76px;
+  background:url('/edgemont-logo.png') center/contain no-repeat;
+}
+.auth:before,.center:before{margin:0 auto 18px}
+.wrap>header{gap:18px}
+.wrap>header:before{margin:0;order:0}
+.wrap>header>div{flex:1}
+@media(max-width:480px){.auth:before,.center:before,.wrap>header:before{width:62px;height:62px;flex-basis:62px}}

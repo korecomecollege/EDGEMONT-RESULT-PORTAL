@@ -178,3 +178,39 @@
 .result-review-details{margin-top:18px;border-top:1px solid #dce5df;padding-top:14px}
 .result-review-details>summary{cursor:pointer;font-weight:600;color:#176b45;padding:8px 0}
 .result-review-content{display:grid;gap:12px;padding-top:14px}
+
+
+/* EDGEMONT INTERNATIONAL SCHOOL — administration brand system */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap');
+:root{
+ --brand-forest:#123F2F;--brand-green:#176B45;--brand-lemon:#E8F36A;
+ --brand-orange:#E97835;--brand-cream:#F7F3E8;--brand-white:#fff;
+ --brand-ink:#20332A;--brand-muted:#68776E;--brand-border:#E4E8DF;
+ --primary-green:var(--brand-forest);--dark-green:#0B3023;
+ --slate-blue:#315A48;--dark-slate:var(--brand-forest);
+ --light-bg:#FBFCF8;--border:var(--brand-border);--text:var(--brand-ink);
+}
+body{font-family:'DM Sans',Arial,sans-serif;background:var(--light-bg);color:var(--brand-ink)}
+h1,h2,h3,.sidebar-brand strong,.eyebrow{font-family:'Sora','DM Sans',sans-serif}
+h1,h2,h3{color:var(--brand-forest);letter-spacing:-.025em}
+.admin-sidebar{background:var(--brand-forest)}
+.sidebar-brand{align-items:center}
+.sidebar-brand:before{content:"";display:block;flex:0 0 48px;width:48px;height:48px;background:url('/edgemont-logo.png') center/contain no-repeat;border-radius:9px;background-color:#fff}
+.admin-nav{gap:8px}
+.nav-item{border-radius:9px}
+.nav-item.active{background:var(--brand-lemon);color:var(--brand-forest)}
+.nav-item:hover:not(.active){background:rgba(255,255,255,.12)}
+.sidebar-footer{color:#F7F3E8}
+.admin-topbar{background:transparent}
+.eyebrow{color:var(--brand-green)}
+button,.btn{background:var(--brand-forest);border-radius:9px;transition:background .18s ease,transform .18s ease}
+button:hover,.btn:hover{background:var(--brand-green)}
+.btn.light{background:var(--brand-cream);color:var(--brand-forest);border:1px solid #E8E1D0}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--brand-green);box-shadow:0 0 0 3px rgba(23,107,69,.10)}
+th{background:var(--brand-cream);color:var(--brand-forest)}
+.stats b{color:var(--brand-green)}
+.admin-section [role=status]{color:var(--brand-green)}
+.teacher-password-fields{border-color:#F0D7C7!important;background:#FFF9F4!important}
+.teacher-password-fields legend{color:var(--brand-orange)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brand-lemon);outline-offset:2px}
+@media(max-width:650px){.mobile-sidebar-head{background:var(--brand-forest)}}
