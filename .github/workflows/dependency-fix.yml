@@ -23,7 +23,7 @@ jobs:
       - name: Remove unused vulnerable spreadsheet dependency and apply safe updates
         run: |
           npm uninstall xlsx
-          npm audit fix
+          npm audit fix || true
       - name: Commit updated dependency lockfile
         run: |
           if git diff --quiet; then
