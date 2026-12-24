@@ -130,3 +130,17 @@ test('finance allocates confirmed receipts to oldest bill items and tracks unapp
   assert.match(script, /\/api\/finance\/accounts\//);
   assert.match(script, /accountCredit/);
 });
+
+test('payment reversals are Admin-only, reasoned, audited and excluded from confirmed allocation totals', () => {
+  const finance = fs.readFileSync(path.join(root, 'controllers/finance.js'), 'utf8');
+  const api = fs.readFileSync(path.join(root, 'routes/api.js'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
+  assert.match(finance, /exports\\.reversePayment/);
+  assert.match(finance, /PAYMENT_REVERSED/);
+  assert.match(finance, /status='Reversed'/);
+  assert.match(finance, /JOIN payments p ON p\\.id=pa\\.payment_id AND p\\.status='Confirmed'/);
+  assert.match(finance, /allocation_payment\\.status='Confirmed'/);
+  assert.match(api, /post\\('\/finance\/payments\/:paymentId\/reverse', auth, roles\\('Admin'\\), finance\\.reversePayment\\)/);
+  assert.match(script, /reverse-payment/);
+  assert.match(script, /minimum 8 characters/);
+});
