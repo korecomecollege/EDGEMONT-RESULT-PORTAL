@@ -1,5 +1,5 @@
 CREATE DATABASE IF NOT EXISTS edgemont_results CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE korecome_ss_results;
+USE edgemont_results;
 CREATE TABLE academic_sessions(id INT AUTO_INCREMENT PRIMARY KEY,session_name VARCHAR(9) UNIQUE NOT NULL,start_date DATE NOT NULL,end_date DATE NOT NULL,is_active TINYINT DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;
 CREATE TABLE terms(id TINYINT PRIMARY KEY,term_number TINYINT UNIQUE NOT NULL,term_name VARCHAR(20) UNIQUE NOT NULL) ENGINE=InnoDB;
 INSERT IGNORE INTO terms VALUES(1,1,'First Term'),(2,2,'Second Term'),(3,3,'Third Term');
