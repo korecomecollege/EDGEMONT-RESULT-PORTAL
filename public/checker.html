@@ -1,0 +1,52 @@
+﻿<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORECOME Result Checker</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>
+#resultActions{display:none;gap:10px;flex-wrap:wrap;margin-top:18px}
+#resultActions button{cursor:pointer}
+#resultSheet{background:#fff;color:#243447;padding:28px;margin-top:20px;border:1px solid #ddd}
+#resultSheet table{width:100%;border-collapse:collapse;margin-top:18px}
+#resultSheet th,#resultSheet td{border:1px solid #cbd5d1;padding:9px;text-align:left}
+#resultSheet th{background:#176b45;color:white}
+#resultSheet .school-heading{text-align:center;color:#176b45}
+#resultSheet .student-details{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+#resultSheet .student-details p{margin:4px 0}
+#resultSheet .result-footer{text-align:center;margin-top:25px;font-size:12px;color:#555}
+@media(max-width:600px){#resultSheet{padding:12px;overflow-x:auto}#resultSheet table{font-size:12px}#resultSheet th,#resultSheet td{padding:6px}}
+</style>
+<link rel="icon" type="image/png" href="/images/korecome-logo.png">
+</head>
+<body>
+<main class="card auth">
+<img src="/images/korecome-logo.png" alt="KORECOME Comprehensive College" style="width:100px;height:100px;object-fit:contain;display:block;margin:0 auto 15px;">
+<h1>Published Result Checker</h1>
+<form id="f">
+<label>Admission number<input name="admission_no" required></label>
+<label>PIN<input name="pin" type="password" required></label>
+<label>Session ID<input name="session_id" type="number" required></label>
+<label>Term
+<select name="term_id">
+<option value="1">First Term</option>
+<option value="2">Second Term</option>
+<option value="3">Third Term</option>
+</select>
+</label>
+<button class="btn">Check result</button>
+</form>
+<p id="m"></p>
+<div id="resultActions">
+<button type="button" class="btn" id="downloadPDF">Download PDF</button>
+<button type="button" class="btn" id="downloadPNG">Download PNG</button>
+</div>
+<div id="out"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/checker.js"></script>
+</body>
+</html>

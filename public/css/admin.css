@@ -1,0 +1,180 @@
+
+:root{--primary-green:#176B45;--dark-green:#104B34;--slate-blue:#52677F;--dark-slate:#34495E;--light-bg:#F4F7F5;--white:#fff;--border:#DCE5DF;--text:#26352E;--sidebar-width:250px}
+*{box-sizing:border-box}body{margin:0;background:var(--light-bg);color:var(--text);font-family:Arial,sans-serif}button,.btn{background:var(--primary-green);color:#fff;border:0;border-radius:7px;padding:10px 15px;cursor:pointer;font-weight:600}button:hover,.btn:hover{background:var(--dark-green)}.btn.light{background:#edf3ef;color:var(--dark-green);border:1px solid var(--border)}.btn.light:hover{background:#dfeae3}h1,h2,h3{color:var(--dark-slate);margin-top:0}.wrap{width:100%;max-width:none;margin:0;padding:0}.admin-layout{min-height:100vh}.admin-sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar-width);background:#123f30;color:#fff;display:flex;flex-direction:column;padding:22px 15px;z-index:30}.sidebar-brand{display:flex;align-items:center;gap:11px;padding:5px 8px 24px;border-bottom:1px solid #ffffff26}.sidebar-brand img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:9px}.sidebar-brand strong{display:block;letter-spacing:1px}.sidebar-brand small{display:block;color:#c3d8cc;font-size:10px;letter-spacing:1.5px;margin-top:4px}.admin-nav{display:grid;gap:7px;padding-top:24px}.nav-item{text-align:left;background:transparent;color:#dce9e1;padding:13px 14px;border-radius:8px;font-weight:500}.nav-item:hover{background:#ffffff19}.nav-item.active{background:#fff;color:#14583b;font-weight:700}.sidebar-footer{margin-top:auto;padding:16px 8px 5px;border-top:1px solid #ffffff26;font-size:12px}.sidebar-footer span{color:#c3d8cc;font-size:11px}.admin-main{margin-left:var(--sidebar-width);min-height:100vh}.admin-content{max-width:1500px;margin:0 auto;padding:30px 34px 50px}.admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:0 0 23px;margin-bottom:24px;border-bottom:1px solid var(--border);background:transparent;color:var(--text)}.admin-topbar h1{margin:3px 0 0;font-size:27px}.eyebrow{color:var(--primary-green);font-size:11px;font-weight:700;letter-spacing:1.6px;margin:0 0 6px}.admin-section{display:grid;gap:20px}.admin-section[hidden]{display:none!important}.panel,.card,.dashboard-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:22px;box-shadow:0 3px 14px #1937280a}.panel h2{font-size:19px;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}.grid.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats .panel{font-size:13px;color:#66766d}.stats b{display:block;color:var(--primary-green);font-size:28px;margin-top:8px}.span{grid-column:1/-1}label{display:grid;gap:7px;font-size:13px;font-weight:600;color:#42564a}input,select,textarea{width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--border);border-radius:7px;background:#fff;color:var(--text);font:inherit}input:focus,select:focus,textarea:focus{outline:2px solid #176b4529;border-color:var(--primary-green)}.checkline,.subject{display:flex;align-items:center;gap:8px;font-weight:500}.checkline input,.subject input{width:auto;min-height:auto}.muted{color:#718078;font-size:13px}.table-wrap{width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:680px;font-size:13px}th{background:#eaf1ed;color:#24543c;text-align:left;font-weight:700}th,td{padding:11px 12px;border-bottom:1px solid var(--border);vertical-align:top}tr:hover td{background:#fafcfb}.admin-section [role=status]{color:var(--primary-green);font-size:13px}.mobile-sidebar-head{display:none}hr{border:0;border-top:1px solid var(--border);margin:20px 0}
+@media(max-width:900px){:root{--sidebar-width:220px}.admin-content{padding:24px 20px 40px}.grid.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.admin-sidebar{transform:translateX(-105%);transition:transform .2s ease;box-shadow:8px 0 24px #0002}.admin-sidebar.open{transform:translateX(0)}.admin-main{margin-left:0}.mobile-sidebar-head{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#123f30;color:#fff;font-weight:700}.mobile-sidebar-head button{background:#ffffff20;color:#fff;font-size:18px;padding:7px 12px}.admin-content{padding:20px 14px 35px}.admin-topbar{align-items:flex-start}.admin-topbar h1{font-size:22px}.grid.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:17px}}
+
+
+/* Teacher profile editor */
+.teacher-edit-form{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:22px;padding:24px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 5px 22px #1937280d}
+.teacher-edit-heading{padding-bottom:4px}
+.teacher-edit-heading h3{font-size:21px;margin:4px 0 7px;color:var(--dark-slate)}
+.teacher-edit-heading .muted{margin:0;line-height:1.55}
+.teacher-edit-form fieldset{min-width:0;margin:0;padding:20px;border:1px solid var(--border);border-radius:11px;background:#fbfdfb}
+.teacher-edit-form legend{padding:0 8px;color:var(--dark-green);font-size:14px;font-weight:700}
+.teacher-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.teacher-form-grid label{min-width:0}
+.teacher-form-grid input,.teacher-form-grid select{width:100%;min-width:0}
+.teacher-form-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.teacher-form-actions .btn{min-width:130px}
+.teacher-password-fields{background:#fffdf9!important;border-color:#eadfca!important}
+.teacher-password-fields legend{color:#75521e}
+.teacher-password-message{min-height:18px;margin:12px 0 0;font-size:13px}
+#teacherEditMessage{margin-top:10px}
+@media(max-width:600px){
+ .teacher-edit-form{padding:16px;gap:14px}
+ .teacher-edit-form fieldset{padding:15px}
+ .teacher-form-grid{grid-template-columns:minmax(0,1fr);gap:13px}
+ .teacher-form-actions{display:grid;grid-template-columns:1fr 1fr}
+ .teacher-form-actions .btn{min-width:0;width:100%}
+}
+
+
+/* Teacher profile editor layout refinement */
+.teacher-edit-form {
+    width: 100%;
+    max-width: 900px;
+    margin: 20px auto;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--border, #dce5df);
+    border-radius: 12px;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    box-sizing: border-box;
+}
+.teacher-edit-form fieldset {
+    min-width: 0;
+    margin: 0 0 24px;
+    padding: 22px;
+    border: 1px solid var(--border, #dce5df);
+    border-radius: 10px;
+    background: #fff;
+}
+.teacher-edit-form legend {
+    padding: 0 10px;
+    color: var(--dark-green, #075b45);
+    font-size: 16px;
+    font-weight: 700;
+}
+.teacher-form-grid,
+.teacher-edit-form .teacher-password-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+.teacher-edit-form .teacher-form-grid label,
+.teacher-edit-form .teacher-password-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+.teacher-edit-form input,
+.teacher-edit-form select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 10px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #1e293b;
+    box-sizing: border-box;
+}
+.teacher-edit-form input:focus,
+.teacher-edit-form select:focus {
+    border-color: #008b62;
+    box-shadow: 0 0 0 3px rgba(0, 139, 98, 0.12);
+    outline: none;
+}
+.teacher-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+}
+.teacher-form-actions button,
+.teacher-edit-form button {
+    min-height: 44px;
+    padding: 10px 22px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.teacher-edit-form fieldset.teacher-password-fields {
+    background: #f8fafc;
+}
+.teacher-edit-form fieldset.teacher-password-fields button,
+.teacher-edit-form .teacher-password-fields button {
+    margin-top: 18px;
+}
+#teacherEditMessage {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-size: 14px;
+}
+@media (max-width: 650px) {
+    .teacher-edit-form {
+        margin: 12px 0;
+        padding: 16px;
+    }
+    .teacher-edit-form fieldset {
+        padding: 16px;
+        margin-bottom: 18px;
+    }
+    .teacher-form-grid,
+    .teacher-edit-form .teacher-password-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .teacher-form-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .teacher-form-actions button,
+    .teacher-edit-form button {
+        width: 100%;
+    }
+}
+
+/* Compact controls across the admin portal on tablet and mobile */
+@media(max-width:650px){
+  .admin-content label{gap:4px;font-size:12px}
+  .admin-content input,
+  .admin-content select,
+  .admin-content textarea,
+  .teacher-edit-form input,
+  .teacher-edit-form select{
+    min-height:36px;
+    padding:7px 9px;
+    font-size:14px;
+  }
+  .admin-content textarea{min-height:64px}
+  .teacher-edit-form{gap:12px;padding:15px}
+  .teacher-edit-form fieldset{padding:13px}
+  .teacher-form-grid{gap:10px 12px}
+  .teacher-form-actions{gap:8px}
+}
+@media(max-width:420px){
+  .admin-content input,
+  .admin-content select,
+  .admin-content textarea,
+  .teacher-edit-form input,
+  .teacher-edit-form select{
+    min-height:35px;
+    padding:6px 8px;
+    font-size:13px;
+  }
+  .admin-content label{font-size:11.5px}
+}
+
+
+/* Keep individual result review collapsed so the class broadsheet stays accessible. */
+.result-review-details{margin-top:18px;border-top:1px solid #dce5df;padding-top:14px}
+.result-review-details>summary{cursor:pointer;font-weight:600;color:#176b45;padding:8px 0}
+.result-review-content{display:grid;gap:12px;padding-top:14px}
