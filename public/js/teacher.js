@@ -5,7 +5,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 async function init(){
  try{
   const d=await API.req('/api/teacher/assignments');
-  $('assignment').innerHTML=d.assignments.map(x=>`<option value="${x.id}">${esc(x.class_level)} ${esc(x.department)} — ${esc(x.subject_name)} (${esc(x.session_name)})</option>`).join('');
+  $('assignment').innerHTML=d.assignments.map(x=>`<option value="${x.id}">${esc(x.class_level)} ${esc(x.department||'General')} — ${esc(x.subject_name)} (${esc(x.session_name)})</option>`).join('');
  }catch(e){$('m').textContent=e.message;}
 }
 $('load').onclick=async()=>{
@@ -50,7 +50,7 @@ $('submit').onclick=async()=>{
 init();
 async function loadClassTeacherClasses(){
  const d=await API.req('/api/teacher/class-teacher/classes');
- $('classTeacherClass').innerHTML='<option value="">Select assigned class</option>'+d.classes.map(x=>`<option value="${x.id}">${esc(x.class_level)} Arm ${esc(x.arm)} — ${esc(x.session_name)}</option>`).join('');
+ $('classTeacherClass').innerHTML='<option value="">Select assigned class</option>'+d.classes.map(x=>`<option value="${x.id}">${esc(x.class_level)} ${esc(x.department||'General')} — ${esc(x.session_name)}</option>`).join('');
 }
 $('loadClassTeacher').onclick=async()=>{
  try{
