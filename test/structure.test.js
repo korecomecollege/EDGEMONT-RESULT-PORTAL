@@ -39,7 +39,7 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /UNIQUE KEY uq_payment_provider_reference/);
   assert.match(financeMigration, /UNIQUE KEY uq_gateway_event/);
   assert.match(financeMigration, /payment_channel ENUM\('Manual'\)/);
-  assert.match(financeMigration, /ENUM\('Cash','BankTransfer','POS','Other'\)/);
+  assert.match(financeMigration, /ENUM\('Cash','Transfer','POS'\)/);
   assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
   assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
   assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
