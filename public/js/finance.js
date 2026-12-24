@@ -44,12 +44,22 @@ async function loadAccount(enrollmentId){
  $('accountPanel').hidden=false;$('accountName').textContent=name;$('accountMeta').textContent=st.admission_no+' · '+st.class_level+(st.department?' · '+st.department:'')+' · '+st.session_name;
  $('accountBalance').textContent=naira(d.balance);$('accountBilled').textContent=naira(d.billed);$('accountPaid').textContent=naira(d.paid);$('accountCredit').textContent=naira(d.unapplied_credit);
  $('paymentForm').elements.student_id.value=st.student_id;$('paymentForm').elements.enrollment_id.value=st.enrollment_id;
- $('paymentHistory').innerHTML=d.payments.length?'<table><thead><tr><th>Payment ref.</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>'+d.payments.map(p=>'<tr><td>'+esc(p.payment_number)+'</td><td>'+esc(p.paid_date)+'</td><td>'+esc(p.payment_method)+'</td><td>'+naira(p.amount)+'</td><td>'+esc(p.status)+'</td><td>'+(p.status==='Confirmed'?'<button class="btn light small print-receipt" data-id="'+Number(p.id)+'">Print receipt</button>':'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No payment records for this enrollment.</p>';
+ $('paymentHistory').innerHTML=d.payments.length?'<table><thead><tr><th>Payment ref.</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+d.payments.map(p=>'<tr><td>'+esc(p.payment_number)+'</td><td>'+esc(p.paid_date)+'</td><td>'+esc(p.payment_method)+'</td><td>'+naira(p.amount)+'</td><td>'+esc(p.status)+'</td><td>'+(p.status==='Confirmed'?'<button class="btn light small print-receipt" data-id="'+Number(p.id)+'">Print receipt</button> <button class="btn small reverse-payment" data-id="'+Number(p.id)+'">Reverse</button>':(p.status==='Reversed'?'Reversed':'—'))+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No payment records for this enrollment.</p>';
  document.querySelectorAll('.print-receipt').forEach(b=>b.onclick=()=>printReceipt(Number(b.dataset.id)));
+ document.querySelectorAll('.reverse-payment').forEach(b=>b.onclick=()=>reversePayment(Number(b.dataset.id)));
  $('billHistory').innerHTML=d.bills.length?'<table><thead><tr><th>Bill No.</th><th>Issue date</th><th>Due date</th><th>Status</th><th>Total</th><th>Allocated</th><th>Outstanding</th></tr></thead><tbody>'+d.bills.map(b=>'<tr><td>'+esc(b.bill_number)+'</td><td>'+esc(b.issue_date||'—')+'</td><td>'+esc(b.due_date||'—')+'</td><td>'+esc(b.status)+'</td><td>'+naira(b.total)+'</td><td>'+naira(b.allocated)+'</td><td>'+naira(b.outstanding)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No bills have been issued to this student yet.</p>';
  $('billMessage').textContent='';
  $('accountPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
+async function reversePayment(paymentId){
+ const reason=prompt('Enter the reason for reversing this payment (minimum 8 characters). The original record and receipt will be retained.');
+ if(reason===null)return;
+ if(reason.trim().length<8){alert('Please provide a clear reason of at least 8 characters.');return;}
+ if(!confirm('Reverse this confirmed payment? This will remove its value from collection totals and restore any affected bill balances.'))return;
+ try{const d=await API.req('/api/finance/payments/'+paymentId+'/reverse',{method:'POST',body:JSON.stringify({reason:reason.trim()})});$('paymentMessage').textContent=d.message;if(currentAccount)await Promise.all([loadAccount(Number(currentAccount.student.enrollment_id)),loadDashboard()]);}
+ catch(e){$('paymentMessage').textContent=e.message;}
+}
+
 async function printReceipt(paymentId){
  const d=await API.req('/api/finance/receipts/'+paymentId),r=d.receipt;
  const name=[r.surname,r.first_name,r.other_names].filter(Boolean).join(' ');
