@@ -5,8 +5,14 @@ const ad = require('../controllers/admin');
 const t = require('../controllers/teacher');
 const rs = require('../controllers/results');
 const monitoring = require('../controllers/submission-monitoring');
+const finance = require('../controllers/finance');
 
 r.post('/auth/login', a.login);
+r.get('/finance/dashboard', auth, roles('Admin','FinanceOfficer'), finance.dashboard);
+r.get('/finance/students', auth, roles('Admin','FinanceOfficer'), finance.students);
+r.get('/finance/accounts/:enrollmentId', auth, roles('Admin','FinanceOfficer'), finance.account);
+r.post('/finance/payments', auth, roles('Admin','FinanceOfficer'), finance.recordPayment);
+r.get('/finance/receipts/:paymentId', auth, roles('Admin','FinanceOfficer'), finance.receipt);
 r.get('/auth/me', auth, a.me);
 
 r.get('/admin/dashboard', auth, roles('Admin'), ad.dashboard);
