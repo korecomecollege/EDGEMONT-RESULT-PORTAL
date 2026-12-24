@@ -8,15 +8,14 @@ const monitoring = require('../controllers/submission-monitoring');
 const finance = require('../controllers/finance');
 
 r.post('/auth/login', a.login);
-r.get('/finance/dashboard', auth, roles('Admin','FinanceOfficer'), finance.dashboard);
-r.get('/finance/students', auth, roles('Admin','FinanceOfficer'), finance.students);
-r.get('/finance/accounts/:enrollmentId', auth, roles('Admin','FinanceOfficer'), finance.account);
-r.post('/finance/payments', auth, roles('Admin','FinanceOfficer'), finance.recordPayment);
-r.get('/finance/receipts/:paymentId', auth, roles('Admin','FinanceOfficer'), finance.receipt);
+r.get('/finance/dashboard', auth, roles('Admin'), finance.dashboard);
+r.get('/finance/students', auth, roles('Admin'), finance.students);
+r.get('/finance/accounts/:enrollmentId', auth, roles('Admin'), finance.account);
+r.post('/finance/payments', auth, roles('Admin'), finance.recordPayment);
+r.get('/finance/receipts/:paymentId', auth, roles('Admin'), finance.receipt);
 r.get('/auth/me', auth, a.me);
 
 r.get('/admin/dashboard', auth, roles('Admin'), ad.dashboard);
-r.post('/admin/finance-officers', auth, roles('Admin'), ad.addFinanceOfficer);
 r.get('/admin/submission-monitoring', auth, roles('Admin'), monitoring.overview);
 r.get('/admin/lookups', auth, roles('Admin'), ad.lookups);
 r.get('/admin/students', auth, roles('Admin'), ad.students);
