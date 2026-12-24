@@ -27,3 +27,6 @@ Never use credentials, databases, backups, or production infrastructure belongin
 
 ## Deployment
 Deploy this repository as a separate application with its own environment variables and database. The application serves the frontend and API from the same origin.
+
+## Automated validation
+GitHub Actions checks dependency installation, JavaScript syntax, and Express application loading on pushes to the adaptation branch and on pull requests.
