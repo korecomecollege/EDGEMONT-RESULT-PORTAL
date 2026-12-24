@@ -181,7 +181,6 @@
 
 
 /* EDGEMONT INTERNATIONAL SCHOOL — administration brand system */
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap');
 :root{
  --brand-forest:#123F2F;--brand-green:#176B45;--brand-lemon:#E8F36A;
  --brand-orange:#E97835;--brand-cream:#F7F3E8;--brand-white:#fff;
@@ -190,8 +189,7 @@
  --slate-blue:#315A48;--dark-slate:var(--brand-forest);
  --light-bg:#FBFCF8;--border:var(--brand-border);--text:var(--brand-ink);
 }
-body{font-family:'DM Sans',Arial,sans-serif;background:var(--light-bg);color:var(--brand-ink)}
-h1,h2,h3,.sidebar-brand strong,.eyebrow{font-family:'Sora','DM Sans',sans-serif}
+body{font-family:Arial,sans-serif;background:var(--light-bg);color:var(--brand-ink)}
 h1,h2,h3{color:var(--brand-forest);letter-spacing:-.025em}
 .admin-sidebar{background:var(--brand-forest)}
 .sidebar-brand{align-items:center}
