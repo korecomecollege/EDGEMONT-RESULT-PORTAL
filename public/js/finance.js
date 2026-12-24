@@ -6,8 +6,8 @@ const naira=v=>'₦'+Number(v||0).toLocaleString('en-NG',{minimumFractionDigits:
 const dateToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 $('paidDate').value=dateToday();
 $('logout').onclick=$('logoutTop').onclick=()=>API.logout();
-function showSection(which){const overview=which==='overview',accounts=which==='accounts';$('overviewSection').hidden=!overview;$('accountsSection').hidden=!accounts;$('setupSection').hidden=which!=='setup';$('pageTitle').textContent=overview?'Finance overview':accounts?'Student accounts':'Fee setup';$('navOverview').classList.toggle('active',overview);$('navAccounts').classList.toggle('active',accounts);$('navSetup').classList.toggle('active',which==='setup');if(which==='setup')loadFeeSetup().catch(e=>alert(e.message));}
-$('navOverview').onclick=$('mobileOverview').onclick=()=>showSection('overview');$('navAccounts').onclick=$('mobileAccounts').onclick=()=>showSection('accounts');$('navSetup').onclick=()=>showSection('setup');
+function showSection(which){const overview=which==='overview',accounts=which==='accounts',setup=which==='setup',reports=which==='reports';$('overviewSection').hidden=!overview;$('accountsSection').hidden=!accounts;$('setupSection').hidden=!setup;$('reportsSection').hidden=!reports;$('pageTitle').textContent=overview?'Finance overview':accounts?'Student accounts':setup?'Fee setup':'Financial reports';$('navOverview').classList.toggle('active',overview);$('navAccounts').classList.toggle('active',accounts);$('navSetup').classList.toggle('active',setup);$('navReports').classList.toggle('active',reports);if(setup)loadFeeSetup().catch(e=>alert(e.message));if(reports)loadReportFilters().catch(e=>$('reportMessage').textContent=e.message);}
+$('navOverview').onclick=$('mobileOverview').onclick=()=>showSection('overview');$('navAccounts').onclick=$('mobileAccounts').onclick=()=>showSection('accounts');$('navSetup').onclick=()=>showSection('setup');$('navReports').onclick=()=>showSection('reports');
 async function loadFeeSetup(){
  const [cats,fees,lookups]=await Promise.all([API.req('/api/finance/categories'),API.req('/api/finance/fee-structures'),API.req('/api/admin/lookups')]);
  $('categoryList').innerHTML=cats.categories.length?'<table><thead><tr><th>Code</th><th>Category</th><th>Description</th><th>Status</th></tr></thead><tbody>'+cats.categories.map(c=>'<tr><td>'+esc(c.code)+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.description||'—')+'</td><td>'+(Number(c.is_active)?'Active':'Inactive')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No fee categories yet.</p>';
@@ -92,4 +92,54 @@ $('paymentForm').onsubmit=async e=>{
  await Promise.all([loadAccount(body.enrollment_id),loadDashboard()]);await printReceipt(d.payment_id);
  }catch(x){$('paymentMessage').textContent=x.message;}
 };
+
+let latestReport=null;
+async function loadReportFilters(){
+ const d=await API.req('/api/finance/reports/sessions');
+ const select=$('reportSession'),old=select.value;
+ select.innerHTML='<option value="">All sessions</option>'+d.sessions.map(s=>'<option value="'+Number(s.id)+'">'+esc(s.session_name)+(Number(s.is_active)?' (Active)':'')+'</option>').join('');
+ if(old)select.value=old;else{const active=d.sessions.find(s=>Number(s.is_active));if(active)select.value=String(active.id);}
+ if(!latestReport)await generateReport();
+}
+async function generateReport(){
+ const form=$('reportFilterForm'),params=new URLSearchParams();
+ for(const [key,value] of new FormData(form))if(value)params.set(key,value);
+ $('reportMessage').textContent='Generating report…';
+ try{
+  const d=await API.req('/api/finance/reports/summary?'+params.toString());latestReport=d;
+  $('reportCollected').textContent=naira(d.collections.total);$('reportTransactions').textContent=d.collections.transactions+' confirmed transactions';
+  $('reportOutstanding').textContent=naira(d.outstanding_total);
+  $('reportCash').textContent=naira(d.collections.methods.Cash);$('reportCashCount').textContent=(d.collections.method_counts.Cash||0)+' transactions';
+  $('reportOtherMethods').textContent=naira(d.collections.methods.Transfer+d.collections.methods.POS);
+  $('reportOtherCounts').textContent=((d.collections.method_counts.Transfer||0)+(d.collections.method_counts.POS||0))+' transactions';
+  $('reportMethods').innerHTML='<table><thead><tr><th>Method</th><th>Transactions</th><th>Amount</th></tr></thead><tbody>'+['Cash','Transfer','POS'].map(m=>'<tr><td>'+m+'</td><td>'+d.collections.method_counts[m]+'</td><td>'+naira(d.collections.methods[m])+'</td></tr>').join('')+'</tbody></table>';
+  $('reportDaily').innerHTML=d.collections.by_day.length?'<table><thead><tr><th>Date</th><th>Transactions</th><th>Collected</th></tr></thead><tbody>'+d.collections.by_day.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+x.transactions+'</td><td>'+naira(x.total)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No confirmed collections match this period.</p>';
+  $('reportClasses').innerHTML=d.classes.length?'<table><thead><tr><th>Class</th><th>Department</th><th>Billed</th><th>Allocated</th><th>Outstanding</th></tr></thead><tbody>'+d.classes.map(x=>'<tr><td>'+esc(x.class_level)+'</td><td>'+esc(x.department)+'</td><td>'+naira(x.billed)+'</td><td>'+naira(x.allocated)+'</td><td>'+naira(x.outstanding)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No issued bills match the selected session and term.</p>';
+  $('reportUnpaid').innerHTML=d.unpaid.length?'<table><thead><tr><th>Admission No.</th><th>Student</th><th>Class</th><th>Session</th><th>Term</th><th>Billed</th><th>Allocated</th><th>Outstanding</th></tr></thead><tbody>'+d.unpaid.map(x=>'<tr><td>'+esc(x.admission_no)+'</td><td>'+esc([x.surname,x.first_name,x.other_names].filter(Boolean).join(' '))+'</td><td>'+esc(x.class_level+' '+(x.department||''))+'</td><td>'+esc(x.session_name)+'</td><td>'+esc(['','First','Second','Third'][Number(x.term_id)]||x.term_id)+'</td><td>'+naira(x.billed)+'</td><td>'+naira(x.allocated)+'</td><td>'+naira(x.outstanding)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No outstanding bills match the selected filters.</p>';
+  $('reportMessage').textContent='Report generated. Collections include confirmed payments only; reversed, pending and failed payments are excluded.';
+ }catch(e){$('reportMessage').textContent=e.message;throw e;}
+}
+$('reportFilterForm').onsubmit=e=>{e.preventDefault();generateReport().catch(()=>{});};
+function csvCell(v){const s=String(v??'');return '"'+s.replace(/"/g,'""')+'"';}
+$('exportReportCsv').onclick=()=>{
+ if(!latestReport){$('reportMessage').textContent='Generate a report first.';return;}
+ const rows=[['EDGEMONT INTERNATIONAL SCHOOL — FINANCIAL REPORT'],['Collections total',latestReport.collections.total],['Confirmed transactions',latestReport.collections.transactions],['Outstanding bills',latestReport.outstanding_total],[],['Payment method','Transactions','Amount']];
+ for(const m of ['Cash','Transfer','POS'])rows.push([m,latestReport.collections.method_counts[m],latestReport.collections.methods[m]]);
+ rows.push([],['Daily collections'],['Date','Transactions','Amount']);
+ for(const x of latestReport.collections.by_day)rows.push([x.date,x.transactions,x.total]);
+ rows.push([],['Class / Department summary'],['Class','Department','Billed','Allocated','Outstanding']);
+ for(const x of latestReport.classes)rows.push([x.class_level,x.department,x.billed,x.allocated,x.outstanding]);
+ rows.push([],['Outstanding student bills'],['Admission No.','Surname','First name','Other names','Class','Department','Session','Term','Billed','Allocated','Outstanding']);
+ for(const x of latestReport.unpaid)rows.push([x.admission_no,x.surname,x.first_name,x.other_names,x.class_level,x.department,x.session_name,x.term_id,x.billed,x.allocated,x.outstanding]);
+ const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})),a=document.createElement('a');a.href=url;a.download='edgemont-financial-report.csv';a.click();URL.revokeObjectURL(url);
+};
+$('printReport').onclick=()=>{
+ if(!latestReport){$('reportMessage').textContent='Generate a report first.';return;}
+ const w=window.open('','_blank','width=1000,height=800');if(!w){$('reportMessage').textContent='Allow pop-ups to print or save as PDF.';return;}
+ const sectionIds=['reportMethods','reportDaily','reportClasses','reportUnpaid'];
+ const body='<h1>EDGEMONT INTERNATIONAL SCHOOL</h1><h2>Financial Report</h2><p>Collections: '+naira(latestReport.collections.total)+' | Outstanding: '+naira(latestReport.outstanding_total)+' | Confirmed transactions: '+latestReport.collections.transactions+'</p>'+sectionIds.map(id=>'<section>'+$(id).innerHTML+'</section>').join('');
+ w.document.write('<!doctype html><html><head><title>Edgemont Financial Report</title><style>body{font:13px Arial;color:#20332a;padding:24px}h1,h2{color:#123f2f}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #dce5df;padding:7px;text-align:left}th{background:#f2f5ee}section{break-inside:avoid}@media print{body{padding:0}}</style></head><body>'+body+'<script>window.onload=()=>window.print()<\\/script></body></html>');w.document.close();
+};
+
 loadDashboard().catch(e=>{$('collectionDate').textContent=e.message;});
