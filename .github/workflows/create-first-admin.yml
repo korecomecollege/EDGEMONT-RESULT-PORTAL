@@ -1,4 +1,4 @@
-name: One-time Super Admin Setup
+name: First Admin Account Setup
 
 on:
   workflow_dispatch:
