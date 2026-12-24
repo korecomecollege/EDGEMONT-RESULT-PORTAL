@@ -16,6 +16,7 @@ r.get('/finance/receipts/:paymentId', auth, roles('Admin','FinanceOfficer'), fin
 r.get('/auth/me', auth, a.me);
 
 r.get('/admin/dashboard', auth, roles('Admin'), ad.dashboard);
+r.post('/admin/finance-officers', auth, roles('Admin'), ad.addFinanceOfficer);
 r.get('/admin/submission-monitoring', auth, roles('Admin'), monitoring.overview);
 r.get('/admin/lookups', auth, roles('Admin'), ad.lookups);
 r.get('/admin/students', auth, roles('Admin'), ad.students);
