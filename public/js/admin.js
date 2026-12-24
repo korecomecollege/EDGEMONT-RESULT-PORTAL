@@ -23,18 +23,21 @@ function fillSessionSelect(id, activeOnly=false) {
     else if(list.length===1)el.value=String(list[0].id);
   }
 }
-function subjectRowsFor(department) {
-  return look.subjects.filter(x=>x.department===department && Number(x.is_active)===1);
-}
-function renderSubjectChecks(targetId, department, selected=[]) {
+async function renderSubjectChecks(targetId,classLevel,department,sessionId,selected=[]) {
   const target=$(targetId);
-  const rows=subjectRowsFor(department);
-  if(!rows.length){target.innerHTML='<p class="muted">No active subjects allocated to this department.</p>';return;}
+  if(!classLevel||!sessionId){target.innerHTML='<p class="muted">Select a class and academic session to load its subjects.</p>';return;}
+  const params=new URLSearchParams({session_id:String(sessionId),class_level,department:classLevel.startsWith('JSS')?'':(department||'')});
+  const d=await API.req('/api/admin/class-subjects?'+params);
+  const configured=new Set((d.selected||[]).map(Number));
+  const compulsory=new Set((d.compulsory_subject_ids||[]).map(Number));
+  const rows=(d.available||[]).filter(x=>configured.has(Number(x.id)));
+  if(!rows.length){target.innerHTML='<p class="muted">No subjects have been allocated to this class and session. Configure class subjects first.</p>';return;}
   target.innerHTML=rows.map(x=>{
-    const compulsory=Number(x.is_compulsory)===1, checked=compulsory||selected.map(Number).includes(Number(x.id));
-    return `<label class="subject"><input type="checkbox" value="${x.id}" ${checked?'checked':''} ${compulsory?'disabled':''}>${esc(x.subject_name)}${compulsory?' — compulsory':' — optional'}</label>`;
+    const id=Number(x.id),required=compulsory.has(id),checked=required||selected.map(Number).includes(id);
+    return '<label class="subject"><input type="checkbox" value="'+id+'" '+(checked?'checked ':'')+(required?'disabled ':'')+'>'+esc(x.subject_name)+(required?' — compulsory':'')+'</label>';
   }).join('');
 }
+
 function checkedIds(targetId) {
   return [...$(targetId).querySelectorAll('input[type=checkbox]')].filter(x=>x.checked).map(x=>Number(x.value));
 }
@@ -51,7 +54,8 @@ async function loadLookups() {
   fillSessionSelect('publishSession');
   fillSessionSelect('adminResultSession');
   const sf=$('sf');
-  renderSubjectChecks('subjects',sf.elements.department.value);
+  syncDepartmentControl(sf.elements.class_level,sf.elements.department);
+  await renderSubjectChecks('subjects',sf.elements.class_level.value,sf.elements.department.value,sf.elements.session_id.value);
 }
 async function loadTeachers() {
   const d = await API.req('/api/admin/teachers');
@@ -135,11 +139,13 @@ window.editStudent=async id=>{
     const d=await API.req('/api/admin/students/'+id),x=d.student,f=$('studentEditForm');
     f.elements.id.value=x.id;f.elements.enrollment_id.value=x.enrollment_id||'';f.elements.surname.value=x.surname;f.elements.first_name.value=x.first_name;
     f.elements.other_names.value=x.other_names||'';f.elements.gender.value=x.gender;
-    f.elements.class_level.value=x.class_level;f.elements.department.value=x.department;
-    renderSubjectChecks('editSubjects',x.department,x.subject_ids||[]);
+    f.elements.class_level.value=x.class_level;f.elements.department.value=x.department||'';
+    syncDepartmentControl(f.elements.class_level,f.elements.department);
+    await renderSubjectChecks('editSubjects',x.class_level,x.department||'',x.session_id,x.subject_ids||[]);
     editingStudentSnapshot = {
       class_level:x.class_level,
-      department:x.department,
+      department:x.department||'',
+      session_id:x.session_id,
       subject_ids:(x.subject_ids||[]).map(Number).sort((a,b)=>a-b),
       result_count:Number(x.result_count||0)
     };
@@ -191,7 +197,27 @@ $('studentEditForm').onsubmit=async e=>{
   }catch(x){$('studentEditMessage').textContent=x.message;}
 };
 $('cancelStudentEdit').onclick=()=>{$('studentEditor').hidden=true;editingStudentSnapshot=null;};
-$('studentEditForm').elements.department.onchange=e=>renderSubjectChecks('editSubjects',e.target.value);
+function syncDepartmentControl(classSelect,departmentSelect){
+  if(!classSelect||!departmentSelect)return;
+  const junior=String(classSelect.value||'').startsWith('JSS');
+  const label=departmentSelect.closest('label');
+  if(label)label.hidden=junior;
+  departmentSelect.disabled=junior;
+  if(junior)departmentSelect.value='';
+}
+async function refreshStudentSubjectChecks(){
+  const f=$('sf');syncDepartmentControl(f.elements.class_level,f.elements.department);
+  await renderSubjectChecks('subjects',f.elements.class_level.value,f.elements.department.value,f.elements.session_id.value);
+}
+async function refreshEditSubjectChecks(){
+  const f=$('studentEditForm');syncDepartmentControl(f.elements.class_level,f.elements.department);
+  await renderSubjectChecks('editSubjects',f.elements.class_level.value,f.elements.department.value,editingStudentSnapshot?.session_id||look.sessions.find(x=>Number(x.is_active))?.id,checkedIds('editSubjects'));
+}
+$('studentEditForm').elements.class_level.onchange=()=>refreshEditSubjectChecks().catch(e=>$('studentEditMessage').textContent=e.message);
+$('studentEditForm').elements.department.onchange=()=>refreshEditSubjectChecks().catch(e=>$('studentEditMessage').textContent=e.message);
+$('sf').elements.class_level.onchange=()=>refreshStudentSubjectChecks().catch(e=>$('sm').textContent=e.message);
+$('sf').elements.department.onchange=()=>refreshStudentSubjectChecks().catch(e=>$('sm').textContent=e.message);
+$('sf').elements.session_id.onchange=()=>refreshStudentSubjectChecks().catch(e=>$('sm').textContent=e.message);
 $('studentFilters').onsubmit=async e=>{e.preventDefault();try{await loadStudents();}catch(x){$('studentList').textContent=x.message;}};
 $('clearStudentFilters').onclick=()=>setTimeout(()=>loadStudents().catch(e=>$('studentList').textContent=e.message),0);
 
@@ -201,7 +227,7 @@ $('sf').onsubmit=async e=>{
   try{
     const d=await API.req('/api/admin/students',{method:'POST',body:JSON.stringify(body)});
     $('sm').textContent=`Registered ${d.admission_no}. Student username: ${d.admission_no}. Temporary PIN: ${d.pin}. Give these credentials to the student privately; the PIN is displayed only now.`;
-    e.target.reset();renderSubjectChecks('subjects',e.target.elements.department.value);
+    e.target.reset();await refreshStudentSubjectChecks();
     await Promise.all([loadStudents(),loadDashboard()]);
   }catch(x){$('sm').textContent=x.message;}
 };
@@ -286,14 +312,22 @@ $('resetTeacherPassword').onclick = async () => {
     message.textContent = e.message || 'Password reset failed.';
   }
 };
-function refreshAssignmentSubjects(selected='') {
-  const dept=$('assignmentDepartment').value;
-  const list=subjectRowsFor(dept);
-  $('assignmentSubject').innerHTML=options(list,'id','subject_name','Select subject');
-  [...$('assignmentSubject').options].forEach(o=>{const x=list.find(y=>String(y.id)===o.value);if(x)o.textContent=x.subject_name;});
-  if(selected && list.some(x=>String(x.id)===String(selected)))$('assignmentSubject').value=selected;
+async function refreshAssignmentSubjects(selected='') {
+  const f=$('assignmentForm'),classLevel=f.elements.class_level.value,department=f.elements.department.value,sessionId=f.elements.session_id.value;
+  syncDepartmentControl(f.elements.class_level,f.elements.department);
+  if(!classLevel||!sessionId){$('assignmentSubject').innerHTML='<option value="">Select class and session first</option>';return;}
+  const params=new URLSearchParams({session_id:sessionId,class_level:classLevel,department:classLevel.startsWith('JSS')?'':department});
+  const d=await API.req('/api/admin/class-subjects?'+params);
+  const selectedIds=new Set((d.selected||[]).map(Number));
+  const rows=(d.available||[]).filter(x=>selectedIds.has(Number(x.id)));
+  $('assignmentSubject').innerHTML=options(rows,'id','subject_name','Select subject');
+  [...$('assignmentSubject').options].forEach(o=>{const x=rows.find(y=>String(y.id)===o.value);if(x)o.textContent=x.subject_name;});
+  if(selected&&rows.some(x=>String(x.id)===String(selected)))$('assignmentSubject').value=selected;
 }
-$('assignmentDepartment').onchange=()=>refreshAssignmentSubjects();
+
+$('assignmentDepartment').onchange=()=>refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);
+$('assignmentForm').elements.class_level.onchange=()=>refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);
+$('assignmentForm').elements.session_id.onchange=()=>refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);
 async function loadAssignments(){
   const d=await API.req('/api/admin/assignments');
   $('assignmentList').innerHTML=table(
@@ -310,8 +344,7 @@ window.editAssignment=async id=>{
     const d=await API.req('/api/admin/assignments');
     const x=d.assignments.find(a=>Number(a.id)===Number(id));if(!x)throw Error('Assignment not found.');
     const f=$('assignmentForm');f.elements.id.value=x.id;f.elements.staff_id.value=x.staff_id;
-    f.elements.department.value=x.department;refreshAssignmentSubjects(x.subject_id);
-    f.elements.class_level.value=x.class_level;f.elements.session_id.value=x.session_id;
+    f.elements.class_level.value=x.class_level;f.elements.department.value=x.department||'';f.elements.session_id.value=x.session_id;await refreshAssignmentSubjects(x.subject_id);
     $('assignmentSave').textContent='Update assignment';$('cancelAssignment').hidden=false;
     $('assignmentMessage').textContent='Editing assignment.';f.scrollIntoView({behavior:'smooth'});
   }catch(e){$('assignmentMessage').textContent=e.message;}
@@ -331,7 +364,7 @@ $('assignmentForm').onsubmit=async e=>{
 };
 function resetAssignmentForm(){
   $('assignmentForm').reset();$('assignmentForm').elements.id.value='';
-  refreshAssignmentSubjects();$('assignmentSave').textContent='Save assignment';$('cancelAssignment').hidden=true;
+  refreshAssignmentSubjects().catch(e=>$('assignmentMessage').textContent=e.message);$('assignmentSave').textContent='Save assignment';$('cancelAssignment').hidden=true;
 }
 $('cancelAssignment').onclick=resetAssignmentForm;
 
@@ -448,8 +481,8 @@ $('bf').onsubmit=async e=>{
     const selectedDepartment=broadsheetForm.elements.department.selectedOptions[0]?.textContent||'';
     $('broadsheet').innerHTML=`<section id="broadsheetPrintable" style="background:#fff;color:#17251d;padding:24px;border:1px solid #dce5df">
       <header style="display:flex;align-items:center;justify-content:center;gap:18px;border-bottom:2px solid #176b45;padding-bottom:14px;margin-bottom:16px;text-align:left">
-        <img src="/images/korecome-logo.png" alt="KORECOME Comprehensive College logo" style="width:82px;height:82px;object-fit:contain">
-        <div><h2 style="margin:0;color:#176b45">KORECOME COMPREHENSIVE COLLEGE</h2><p style="margin:4px 0;font-size:12px">69, Celestial Road, General Bus Stop, LASU/ISHERI Road, Igando, Lagos State.</p><p style="margin:3px 0;font-size:12px">Email: korecomecollege@gmail.com</p><p style="margin:5px 0">STUDENT ACADEMIC BROADSHEET</p>
+        
+        <div><h2 style="margin:0;color:#176b45">EDGEMONT INTERNATIONAL SCHOOL</h2><p style="margin:4px 0;font-size:12px"></p><p style="margin:3px 0;font-size:12px"></p><p style="margin:5px 0">STUDENT ACADEMIC BROADSHEET</p>
         <p style="margin:0;font-size:12px;color:#52635a">${esc(selectedSession)} · ${esc(selectedTerm)} · ${esc(selectedClass)} · ${esc(selectedDepartment)}</p></div>
       </header>
       ${table(['Student','Department',...d.subjects,'Total','Average','Position'],
@@ -474,12 +507,12 @@ window.viewAdminStudentResult=async id=>{
  const rows=d.results.map(r=>`<tr><td>${esc(r.subject_name)}</td><td>${esc(r.ca_score)}</td><td>${esc(r.exam_score)}</td><td>${esc(r.total_score)}</td><td>${esc(r.grade)}</td></tr>`).join('');
  $('adminStudentResultDocument').innerHTML=`<div id="adminResultPrintable" style="background:#fff;color:#17251d;padding:24px;border:1px solid #dce5df;border-radius:10px;font-family:Arial,sans-serif;line-height:1.55">
  <header style="display:flex;align-items:center;justify-content:center;gap:18px;text-align:left;border-bottom:2px solid #176b45;padding-bottom:14px;margin-bottom:18px">
-  <img src="/images/korecome-logo.png" alt="KORECOME Comprehensive College logo" style="width:86px;height:86px;object-fit:contain">
-  <div><h2 style="margin:0;color:#176b45">KORECOME COMPREHENSIVE COLLEGE</h2><p style="margin:4px 0;font-size:12px">69, Celestial Road, General Bus Stop, LASU/ISHERI Road, Igando, Lagos State.</p><p style="margin:3px 0;font-size:12px">Email: korecomecollege@gmail.com</p><p style="margin:6px 0 0;font-weight:700">STUDENT ACADEMIC RESULT</p></div>
+  
+  <div><h2 style="margin:0;color:#176b45">EDGEMONT INTERNATIONAL SCHOOL</h2><p style="margin:4px 0;font-size:12px"></p><p style="margin:3px 0;font-size:12px"></p><p style="margin:6px 0 0;font-weight:700">STUDENT ACADEMIC RESULT</p></div>
  </header>
  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 18px;margin-bottom:18px">
   <p style="margin:3px 0"><b>Student:</b> ${esc(name)}</p><p style="margin:3px 0"><b>Admission No.:</b> ${esc(st.admission_no)}</p>
-  <p style="margin:3px 0"><b>Class:</b> ${esc(st.class_level)} ${esc(st.department)} ${esc(st.arm)}</p><p style="margin:3px 0"><b>Session:</b> ${esc(st.session_name)}</p><p style="margin:3px 0"><b>Term:</b> ${esc(d.term)}</p>
+  <p style="margin:3px 0"><b>Class:</b> ${esc(st.class_level)} ${esc(st.department)}</p><p style="margin:3px 0"><b>Session:</b> ${esc(st.session_name)}</p><p style="margin:3px 0"><b>Term:</b> ${esc(d.term)}</p>
  </section>
  ${d.results.length?`<div class="table-wrap"><table style="min-width:0;width:100%;border-collapse:collapse"><thead><tr><th>Subject</th><th>CA</th><th>Exam</th><th>Total</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>No published subject results are available for this term.</p>'}
  <section style="margin-top:20px;padding:16px;border:1px solid #d8e3dc;border-radius:9px;background:#f5f9f6">
@@ -509,26 +542,20 @@ window.viewAdminStudentResult=async id=>{
 $('adminResultSearchForm').onsubmit=e=>{e.preventDefault();searchAdminStudents();};
 $('adminResultSession').onchange=()=>{if($('adminResultSearch').value.trim().length>=2)searchAdminStudents();};
 $('adminResultTerm').onchange=()=>{if($('adminResultSearch').value.trim().length>=2)searchAdminStudents();};
-$('adminResultPrint').onclick=()=>{const node=$('adminResultPrintable');if(!node)return;const w=window.open('','_blank','width=900,height=700');if(!w)return alert('Allow pop-ups to print or save as PDF.');w.document.write('<!doctype html><html><head><title>KORECOME Student Result</title><style>body{font-family:Arial;padding:28px;color:#17251d}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dce5df;padding:9px;text-align:left}th{background:#eaf1ed}img{display:block;object-fit:contain}@page{size:A4;margin:15mm}</style></head><body>'+node.outerHTML+'</body></html>');w.document.close();w.onload=()=>{w.focus();w.print();};};
+$('adminResultPrint').onclick=()=>{const node=$('adminResultPrintable');if(!node)return;const w=window.open('','_blank','width=900,height=700');if(!w)return alert('Allow pop-ups to print or save as PDF.');w.document.write('<!doctype html><html><head><title>EDGEMONT INTERNATIONAL SCHOOL Student Result</title><style>body{font-family:Arial;padding:28px;color:#17251d}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dce5df;padding:9px;text-align:left}th{background:#eaf1ed}img{display:block;object-fit:contain}@page{size:A4;margin:15mm}</style></head><body>'+node.outerHTML+'</body></html>');w.document.close();w.onload=()=>{w.focus();w.print();};};
 $('adminResultPng').onclick=()=>{
  const node=$('adminResultPrintable');if(!node)return;
- const canvas=document.createElement('canvas'),width=1100,pad=36;
+ const canvas=document.createElement('canvas'),width=1100,pad=44;
  const lines=node.innerText.split('\\n').filter(Boolean);
- canvas.width=width;canvas.height=Math.max(760,lines.length*38+280);
+ canvas.width=width;canvas.height=Math.max(900,lines.length*42+300);
  const ctx=canvas.getContext('2d');
- const render=(logoImage=null)=>{
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  if(logoImage)ctx.drawImage(logoImage,(width-88)/2,18,88,88);
-  ctx.fillStyle='#176b45';ctx.textAlign='center';ctx.font='bold 30px Arial';
-  ctx.fillText('KORECOME COMPREHENSIVE COLLEGE',width/2,132);
-  ctx.fillStyle='#334155';ctx.font='14px Arial';ctx.fillText('69, Celestial Road, General Bus Stop, LASU/ISHERI Road, Igando, Lagos State.',width/2,156);
-  ctx.fillText('Email: korecomecollege@gmail.com',width/2,178);
-  ctx.fillStyle='#17251d';ctx.font='bold 22px Arial';ctx.fillText('STUDENT ACADEMIC RESULT',width/2,210);
-  ctx.textAlign='left';ctx.font='18px Arial';let y=255;
-  for(const line of lines){let value=line.trim();while(value.length>110){ctx.fillText(value.slice(0,110),pad,y);value=value.slice(110);y+=30;}ctx.fillText(value,pad,y);y+=34;}
-  canvas.toBlob(blob=>{if(!blob)return alert('Unable to create PNG.');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='korecome-student-result.png';link.click();URL.revokeObjectURL(url);},'image/png');
- };
- const logo=new Image();logo.onload=()=>render(logo);logo.onerror=()=>render();logo.src='/images/korecome-logo.png';
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#176b45';ctx.textAlign='center';ctx.font='bold 30px Arial';
+ ctx.fillText('EDGEMONT INTERNATIONAL SCHOOL',width/2,72);
+ ctx.fillStyle='#17251d';ctx.font='bold 22px Arial';ctx.fillText('STUDENT ACADEMIC RESULT',width/2,112);
+ ctx.textAlign='left';ctx.font='18px Arial';let y=165;
+ for(const line of lines){let value=line.trim();while(value.length>105){ctx.fillText(value.slice(0,105),pad,y);value=value.slice(105);y+=30;}ctx.fillText(value,pad,y);y+=34;}
+ canvas.toBlob(blob=>{if(!blob)return alert('Unable to create PNG.');const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='edgemont-student-result.png';link.click();URL.revokeObjectURL(url);},'image/png');
 };
 
 async function init(){
@@ -542,8 +569,8 @@ init();
 
 async function loadClassTeacherAssignments(){
  const d=await API.req('/api/admin/class-teachers');
- $('classTeacherAssignments').innerHTML=table(['Teacher','Class','Arm','Session','Action'],d.assignments.map(x=>[
- esc(x.surname+' '+x.first_name),esc(x.class_level),esc(x.arm),esc(x.session_name),
+ $('classTeacherAssignments').innerHTML=table(['Teacher','Class','Department','Session','Action'],d.assignments.map(x=>[
+ esc(x.surname+' '+x.first_name),esc(x.class_level),esc(x.department||'—'),esc(x.session_name),
  `<button type="button" class="btn light small" onclick="removeClassTeacher(${Number(x.id)})">Remove</button>`
  ]));
 }
