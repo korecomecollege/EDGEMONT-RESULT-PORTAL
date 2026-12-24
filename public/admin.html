@@ -40,7 +40,7 @@
       <label>Class<select name="class_level"><option>JSS1</option><option>JSS2</option><option>JSS3</option><option>SS1</option><option>SS2</option><option>SS3</option></select></label>
       <label>Department<select name="department"><option value="">Not applicable (JSS)</option><option>Science</option><option>Arts</option><option>Commercial</option></select></label>
       <label>Active session<select name="session_id" id="sessions" required></select></label>
-      <div class="span"><b>Registered subjects</b><p class="muted">Compulsory subjects are preselected. Further Mathematics remains optional.</p><div id="subjects" class="grid"></div></div>
+      <div class="span"><b>Registered subjects</b><p class="muted">Select from the subjects configured for this class and session. JSS classes use a general subject list; SS classes use department-specific allocations.</p><div id="subjects" class="grid"></div></div>
       <div class="span"><button class="btn">Register student</button><button type="reset" class="btn light">Clear</button></div>
     </form>
     <p id="sm" role="status"></p>
@@ -141,7 +141,7 @@
       <input type="hidden" name="id">
       <label>Subject name<input name="subject_name" required></label>
       <label class="checkline"><input type="checkbox" id="subjectActive" checked> Active</label>
-      <div class="span"><b>Allocate to departments</b><div class="grid">
+      <div class="span"><b>Senior Secondary department eligibility (optional for JSS-only subjects)</b><div class="grid">
         <label class="checkline"><input type="checkbox" name="department" value="Science"> Science</label>
         <label class="checkline"><input type="checkbox" name="department" value="Arts"> Arts</label>
         <label class="checkline"><input type="checkbox" name="department" value="Commercial"> Commercial</label>
