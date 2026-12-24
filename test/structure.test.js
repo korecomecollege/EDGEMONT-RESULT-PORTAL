@@ -38,15 +38,17 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /UNIQUE KEY uq_student_bill_period/);
   assert.match(financeMigration, /UNIQUE KEY uq_payment_provider_reference/);
   assert.match(financeMigration, /UNIQUE KEY uq_gateway_event/);
-  assert.match(financeMigration, /ENUM\('Manual','Online'\)/);
+  assert.match(financeMigration, /payment_channel ENUM\('Manual'\)/);
+  assert.match(financeMigration, /ENUM\('Cash','BankTransfer','POS','Other'\)/);
   assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
   assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
   assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
   assert.match(financeMigration, /bank_transaction_reference VARCHAR\(120\) NULL/);
-  assert.match(financeMigration, /reported_paid_at DATETIME NULL/);
-  assert.match(financeMigration, /paid_at DATETIME NULL/);
+  assert.match(financeMigration, /paid_date DATE NOT NULL/);
+  assert.match(financeMigration, /KEY idx_payment_status_date \(status,paid_date\)/);
   assert.match(financeMigration, /recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP/);
   assert.match(financeMigration, /verified_at DATETIME NULL/);
+  assert.match(financeMigration, /payment_number VARCHAR\(40\) NOT NULL UNIQUE/);
 });
 
 test('finance ledger supports NGN and keeps receipts unique per confirmed payment', () => {
