@@ -623,13 +623,3 @@ $('bf').elements.class_level.onchange=()=>syncDepartmentControl($('bf').elements
 syncDepartmentControl($('classTeacherForm').elements.class_level,$('classTeacherDepartment'));
 syncDepartmentControl($('bf').elements.class_level,$('bf').elements.department);
 
-$('financeOfficerForm').onsubmit=async e=>{
-  e.preventDefault();
-  const form=e.target, message=$('financeOfficerMessage');
-  try{
-    const data=Object.fromEntries(new FormData(form));
-    const result=await API.req('/api/admin/finance-officers',{method:'POST',body:JSON.stringify(data)});
-    message.textContent=result.message;
-    form.reset();
-  }catch(error){message.textContent=error.message;}
-};
