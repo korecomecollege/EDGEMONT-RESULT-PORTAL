@@ -19,9 +19,9 @@ Independent result management application for Edgemont International School.
 1. Create a dedicated Edgemont MySQL-compatible database (TiDB Cloud is supported).
 2. Copy `.env.example` to `.env` and provide Edgemont-only credentials and a unique JWT secret.
 3. Import `database/schema.sql` into the Edgemont database.
-4. Install dependencies with `npm install`.
-5. Create the first administrator using the provided setup process.
-6. Start locally with `npm start`.
+4. Create Edgemont's subject catalog in Admin > Subject management. Allocate subjects to the relevant SS departments, then configure each class in Class-specific subject allocation. JSS subjects are allocated directly by class.\n5. Install dependencies with `npm install`.
+6. Create the first administrator using the provided setup process.
+7. Start locally with `npm start`.
 
 Never use credentials, databases, backups, or production infrastructure belonging to another school. Do not commit `.env`, student records, database dumps, or private credentials.
 
