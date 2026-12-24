@@ -41,7 +41,8 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /payment_channel ENUM\('Manual'\)/);
   assert.match(financeMigration, /ENUM\('Cash','Transfer','POS'\)/);
   assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
-  assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
+  assert.match(financeMigration, /ENUM\('Admin','Teacher','Student'\)/);
+  assert.doesNotMatch(financeMigration, /FinanceOfficer/);
   assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
   assert.match(financeMigration, /bank_transaction_reference VARCHAR\(120\) NULL/);
   assert.match(financeMigration, /paid_date DATE NOT NULL/);
