@@ -42,7 +42,7 @@ async function loadAccount(enrollmentId){
  const d=await API.req('/api/finance/accounts/'+enrollmentId);currentAccount=d;
  const st=d.student,name=[st.surname,st.first_name,st.other_names].filter(Boolean).join(' ');
  $('accountPanel').hidden=false;$('accountName').textContent=name;$('accountMeta').textContent=st.admission_no+' · '+st.class_level+(st.department?' · '+st.department:'')+' · '+st.session_name;
- $('accountBalance').textContent=naira(d.balance);$('accountBilled').textContent=naira(d.billed);$('accountPaid').textContent=naira(d.paid);
+ $('accountBalance').textContent=naira(d.balance);$('accountBilled').textContent=naira(d.billed);$('accountPaid').textContent=naira(d.paid);$('accountCredit').textContent=naira(d.unapplied_credit);
  $('paymentForm').elements.student_id.value=st.student_id;$('paymentForm').elements.enrollment_id.value=st.enrollment_id;
  $('paymentHistory').innerHTML=d.payments.length?'<table><thead><tr><th>Payment ref.</th><th>Date</th><th>Method</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead><tbody>'+d.payments.map(p=>'<tr><td>'+esc(p.payment_number)+'</td><td>'+esc(p.paid_date)+'</td><td>'+esc(p.payment_method)+'</td><td>'+naira(p.amount)+'</td><td>'+esc(p.status)+'</td><td>'+(p.status==='Confirmed'?'<button class="btn light small print-receipt" data-id="'+Number(p.id)+'">Print receipt</button>':'—')+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No payment records for this enrollment.</p>';
  document.querySelectorAll('.print-receipt').forEach(b=>b.onclick=()=>printReceipt(Number(b.dataset.id)));
