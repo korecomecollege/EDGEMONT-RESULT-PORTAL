@@ -48,6 +48,11 @@ async function loadAccount(enrollmentId){
  document.querySelectorAll('.print-receipt').forEach(b=>b.onclick=()=>printReceipt(Number(b.dataset.id)));
  document.querySelectorAll('.reverse-payment').forEach(b=>b.onclick=()=>reversePayment(Number(b.dataset.id)));
  $('billHistory').innerHTML=d.bills.length?'<table><thead><tr><th>Bill No.</th><th>Issue date</th><th>Due date</th><th>Status</th><th>Total</th><th>Allocated</th><th>Outstanding</th></tr></thead><tbody>'+d.bills.map(b=>'<tr><td>'+esc(b.bill_number)+'</td><td>'+esc(b.issue_date||'—')+'</td><td>'+esc(b.due_date||'—')+'</td><td>'+esc(b.status)+'</td><td>'+naira(b.total)+'</td><td>'+naira(b.allocated)+'</td><td>'+naira(b.outstanding)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No bills have been issued to this student yet.</p>';
+ const options=d.bills.flatMap(b=>b.items.map(i=>({id:i.id,label:b.bill_number+' · '+i.description+' · Outstanding '+naira(i.outstanding),outstanding:i.outstanding}))).filter(i=>i.outstanding>0);
+ $('adjustmentBillItem').innerHTML='<option value="">Select an outstanding bill item</option>'+options.map(i=>'<option value="'+Number(i.id)+'">'+esc(i.label)+'</option>').join('');
+ $('billAdjustmentForm').hidden=!options.length;
+ $('adjustmentMessage').textContent=options.length?'Only outstanding bill items can be adjusted.':'No outstanding bill items are available for adjustment.';
+ $('adjustmentHistory').innerHTML=d.adjustments.length?'<table><thead><tr><th>Date</th><th>Bill item</th><th>Type</th><th>Amount</th><th>Reason</th></tr></thead><tbody>'+d.adjustments.map(a=>'<tr><td>'+esc(a.created_at)+'</td><td>'+esc((d.bills.find(b=>Number(b.id)===Number(a.bill_id))?.items||[]).find(i=>Number(i.id)===Number(a.bill_item_id))?.description||'Bill item')+'</td><td>'+esc(a.adjustment_type)+'</td><td>'+naira(a.amount)+'</td><td>'+esc(a.reason)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No discounts or waivers recorded for this account.</p>';
  $('billMessage').textContent='';
  $('accountPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -76,6 +81,8 @@ $('billForm').onsubmit=async e=>{
  e.target.reset();await loadAccount(Number(currentAccount.student.enrollment_id));
  }catch(x){$('billMessage').textContent=x.message;}
 };
+
+$('billAdjustmentForm').onsubmit=async e=>{e.preventDefault();const form=e.target,body=Object.fromEntries(new FormData(form));body.amount=Number(body.amount);body.bill_item_id=Number(body.bill_item_id);if(!body.bill_item_id)return;if(!confirm('Apply this '+body.adjustment_type.toLowerCase()+' of '+naira(body.amount)+' to the selected bill item? This action will be recorded in the financial audit trail.'))return;try{const d=await API.req('/api/finance/bill-items/'+body.bill_item_id+'/adjustments',{method:'POST',body:JSON.stringify(body)});$('adjustmentMessage').textContent=d.message+' New bill total: '+naira(d.bill_total)+'.';form.reset();await loadAccount(Number(currentAccount.student.enrollment_id));await loadDashboard();}catch(x){$('adjustmentMessage').textContent=x.message;}};
 $('paymentForm').onsubmit=async e=>{
  e.preventDefault();const f=e.target,body=Object.fromEntries(new FormData(f));body.student_id=Number(body.student_id);body.enrollment_id=Number(body.enrollment_id);body.amount=Number(body.amount);
  if(!confirm('Confirm that this payment has been received and verified?'))return;
