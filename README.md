@@ -30,3 +30,5 @@ Deploy this repository as a separate application with its own environment variab
 
 ## Automated validation
 GitHub Actions checks dependency installation, JavaScript syntax, and Express application loading on pushes to the adaptation branch and on pull requests.
+
+Dependency remediation is tracked in the dedicated GitHub Actions workflow.
