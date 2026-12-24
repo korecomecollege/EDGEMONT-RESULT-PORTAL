@@ -1,4 +1,4 @@
-﻿const API_BASE = 'https://korecome-result-backend.onrender.com';
+﻿const API_BASE = window.location.origin;
 
 const API = {
   token: () => sessionStorage.getItem('kt'),
