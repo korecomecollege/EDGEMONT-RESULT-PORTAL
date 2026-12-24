@@ -3,26 +3,16 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
 const departments = ['Science', 'Arts', 'Commercial'];
-const classes = ['SS1', 'SS2', 'SS3'];
+const classes = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 function validId(v) { return Number.isInteger(Number(v)) && Number(v) > 0; }
-function armFor(department) { return department === 'Science' ? 'A' : 'B'; }
-function randomPin() { return String(crypto.randomInt(100000, 1000000)); }
-
-async function assertMarketingClassEligibility(connection, subjectIds, sessionId, classLevel, department) {
-  if (!subjectIds.length) return;
-  const [[marketing]] = await connection.query(
-    'SELECT id FROM subjects WHERE LOWER(subject_name)=LOWER(?) AND is_active=1',
-    ['Marketing']
-  );
-  if (!marketing || !subjectIds.map(Number).includes(Number(marketing.id))) return;
-  const [[allocation]] = await connection.query(
-    'SELECT subject_id FROM class_subjects WHERE session_id=? AND class_level=? AND department=? AND subject_id=?',
-    [sessionId, classLevel, department, marketing.id]
-  );
-  if (!allocation) {
-    throw new Error('Marketing is available only in classes where it has been specifically allocated. For the current session, Marketing is offered in SS3 only.');
-  }
+function classLevelIsJunior(classLevel) { return classLevel.startsWith('JSS'); }
+function scopeKey(classLevel, department) {
+  return classLevel.startsWith('JSS') ? 'ALL' : department;
+}
+function validPlacement(classLevel, department) {
+  return classes.includes(classLevel) &&
+    (classLevel.startsWith('JSS') ? !department : departments.includes(department));
 }
 
 async function issueStudentPin(connection, student) {
@@ -89,7 +79,7 @@ exports.students = async (q, s) => {
     const params = [session_id || null, class_level || null, department || null, `%${search.trim()}%`];
     const [students] = await db.query(
       `SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,st.status,
-              e.id enrollment_id,e.session_id,e.class_level,e.department,e.arm,ac.session_name,
+              e.id enrollment_id,e.session_id,e.class_level,e.department,ac.session_name,
               CASE WHEN rp.id IS NULL THEN 0 ELSE 1 END has_pin
        FROM students st
        LEFT JOIN student_enrollments e ON e.student_id=st.id
@@ -112,7 +102,7 @@ exports.student = async (q, s) => {
   try {
     const [[student]] = await db.query(
       `SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,st.status,
-              e.id enrollment_id,e.session_id,e.class_level,e.department,e.arm,ac.session_name,
+              e.id enrollment_id,e.session_id,e.class_level,e.department,ac.session_name,
               (SELECT COUNT(*) FROM results r WHERE r.enrollment_id=e.id) result_count
        FROM students st LEFT JOIN student_enrollments e ON e.student_id=st.id
        LEFT JOIN academic_sessions ac ON ac.id=e.session_id
@@ -128,107 +118,104 @@ exports.student = async (q, s) => {
 };
 
 exports.addStudent = async (q, s) => {
-  const { surname, first_name, other_names = '', gender, class_level, department, session_id, subject_ids = [] } = q.body || {};
+  const { surname, first_name, other_names = '', gender, class_level, department = '', session_id, subject_ids = [] } = q.body || {};
   if (!surname?.trim() || !first_name?.trim() || !['Male','Female'].includes(gender) ||
-      !classes.includes(class_level) || !departments.includes(department) ||
-      !validId(session_id) || !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
-    return s.status(400).json({ success: false, message: 'Complete all required student details.' });
+      !validPlacement(class_level, department) || !validId(session_id) ||
+      !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
+    return s.status(400).json({ success:false, message:'Complete all required student details. JSS classes do not use departments; SS classes require a department.' });
   }
+  const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
+  const key = scopeKey(class_level, normalizedDepartment);
   const ids = [...new Set(subject_ids.map(Number))];
   const c = await db.getConnection();
   try {
     await c.beginTransaction();
     const [[session]] = await c.query('SELECT id FROM academic_sessions WHERE id=? AND is_active=1', [session_id]);
     if (!session) throw new Error('Choose an active academic session.');
-    const [required] = await c.query(
-      'SELECT subject_id FROM department_subjects WHERE department=? AND is_compulsory=1', [department]
+    const [allocated] = await c.query(
+      `SELECT cs.subject_id,cs.is_compulsory FROM class_subjects cs
+       JOIN subjects sub ON sub.id=cs.subject_id AND sub.is_active=1
+       WHERE cs.session_id=? AND cs.class_level=? AND cs.scope_key=?`,
+      [session_id,class_level,key]
     );
-    if (required.some(x => !ids.includes(Number(x.subject_id)))) throw new Error('Select every compulsory subject for this department.');
-    if (ids.length) {
-      const [allowed] = await c.query(
-        `SELECT subject_id FROM department_subjects ds JOIN subjects sub ON sub.id=ds.subject_id
-         WHERE ds.department=? AND ds.subject_id IN (?) AND sub.is_active=1`, [department, ids]
-      );
-      if (allowed.length !== ids.length) throw new Error('One or more selected subjects are not active or allocated to this department.');
-    }
-    await assertMarketingClassEligibility(c, ids, session_id, class_level, department);
+    if (!allocated.length) throw new Error('No subjects have been allocated to this class and session. Configure class subjects first.');
+    const allowedIds = new Set(allocated.map(x=>Number(x.subject_id)));
+    if (ids.some(id=>!allowedIds.has(id))) throw new Error('One or more selected subjects are not allocated to this class.');
+    if (allocated.some(x=>Number(x.is_compulsory)===1&&!ids.includes(Number(x.subject_id)))) throw new Error('Select every compulsory subject allocated to this class.');
     const [insert] = await c.query(
       'INSERT INTO students(admission_no,surname,first_name,other_names,gender) VALUES("PENDING",?,?,?,?)',
-      [surname.trim(), first_name.trim(), other_names.trim(), gender]
+      [surname.trim(),first_name.trim(),other_names.trim(),gender]
     );
-const admissionNo = `KORECOME${String(insert.insertId).padStart(5,'0')}`;    await c.query('UPDATE students SET admission_no=? WHERE id=?', [admissionNo, insert.insertId]);
+    const admissionNo = `EDGEMONT${String(insert.insertId).padStart(5,'0')}`;
+    await c.query('UPDATE students SET admission_no=? WHERE id=?',[admissionNo,insert.insertId]);
     const [enrollment] = await c.query(
-      'INSERT INTO student_enrollments(student_id,session_id,class_level,department,arm,is_current) VALUES(?,?,?,?,?,1)',
-      [insert.insertId, session_id, class_level, department, armFor(department)]
+      'INSERT INTO student_enrollments(student_id,session_id,class_level,department,is_current) VALUES(?,?,?,?,1)',
+      [insert.insertId,session_id,class_level,normalizedDepartment]
     );
-    for (const id of ids) await c.query(
-      'INSERT INTO student_subjects(enrollment_id,subject_id) VALUES(?,?)', [enrollment.insertId, id]
-    );
-    const pin = await issueStudentPin(c, { id: insert.insertId, admission_no: admissionNo });
+    for (const id of ids) await c.query('INSERT INTO student_subjects(enrollment_id,subject_id) VALUES(?,?)',[enrollment.insertId,id]);
+    const pin = await issueStudentPin(c,{id:insert.insertId,admission_no:admissionNo});
     await c.commit();
-    s.status(201).json({ success: true, admission_no: admissionNo, pin, message: 'Student registered. Give the admission number and PIN to the student privately.' });
-  } catch (e) {
+    s.status(201).json({success:true,admission_no:admissionNo,pin,message:'Student registered. Give the admission number and PIN to the student privately.'});
+  } catch(e) {
     await c.rollback();
-    s.status(400).json({ success: false, message: e.message || 'Student registration failed' });
+    s.status(400).json({success:false,message:e.message||'Student registration failed'});
   } finally { c.release(); }
 };
 
 exports.updateStudent = async (q, s) => {
-  const { surname, first_name, other_names = '', gender, class_level, department, subject_ids = [], enrollment_id } = q.body || {};
+  const { surname,first_name,other_names='',gender,class_level,department='',subject_ids=[],enrollment_id } = q.body || {};
   if (!surname?.trim() || !first_name?.trim() || !['Male','Female'].includes(gender) ||
-      !classes.includes(class_level) || !departments.includes(department) || !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
-    return s.status(400).json({ success: false, message: 'Invalid student details.' });
+      !validPlacement(class_level,department) || !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
+    return s.status(400).json({success:false,message:'Invalid student details. JSS classes do not use departments; SS classes require a department.'});
   }
-  const ids = [...new Set(subject_ids.map(Number))];
-  const c = await db.getConnection();
+  const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
+  const key = scopeKey(class_level,normalizedDepartment);
+  const ids=[...new Set(subject_ids.map(Number))];
+  const c=await db.getConnection();
   try {
     await c.beginTransaction();
-    const [[student]] = await c.query('SELECT id FROM students WHERE id=? FOR UPDATE', [q.params.id]);
-    if (!student) throw new Error('Student not found.');
-    const [[enrollment]] = await c.query(
+    const [[student]]=await c.query('SELECT id FROM students WHERE id=? FOR UPDATE',[q.params.id]);
+    if(!student)throw new Error('Student not found.');
+    const [[enrollment]]=await c.query(
       'SELECT * FROM student_enrollments WHERE student_id=? AND (? IS NULL OR id=?) ORDER BY enrolled_at DESC LIMIT 1 FOR UPDATE',
-      [q.params.id, enrollment_id || null, enrollment_id || null]
+      [q.params.id,enrollment_id||null,enrollment_id||null]
     );
-    if (!enrollment) throw new Error('Student has no academic enrollment.');
-    const [required] = await c.query(
-      'SELECT subject_id FROM department_subjects WHERE department=? AND is_compulsory=1', [department]
+    if(!enrollment)throw new Error('Student has no academic enrollment.');
+    const [allocated]=await c.query(
+      `SELECT cs.subject_id,cs.is_compulsory FROM class_subjects cs
+       JOIN subjects sub ON sub.id=cs.subject_id AND sub.is_active=1
+       WHERE cs.session_id=? AND cs.class_level=? AND cs.scope_key=?`,
+      [enrollment.session_id,class_level,key]
     );
-    if (required.some(x => !ids.includes(Number(x.subject_id)))) throw new Error('Select every compulsory subject for this department.');
-    const [allowed] = ids.length ? await c.query(
-      `SELECT subject_id FROM department_subjects ds JOIN subjects sub ON sub.id=ds.subject_id
-       WHERE ds.department=? AND ds.subject_id IN (?) AND sub.is_active=1`, [department, ids]
-    ) : [[]];
-    if (allowed.length !== ids.length) throw new Error('One or more selected subjects are not active or allocated to this department.');
-    await assertMarketingClassEligibility(c, ids, enrollment.session_id, class_level, department);
-    const [existingResults] = await c.query('SELECT COUNT(*) n FROM results WHERE enrollment_id=?', [enrollment.id]);
-    const [oldSubjects] = await c.query('SELECT subject_id FROM student_subjects WHERE enrollment_id=?', [enrollment.id]);
-    const oldIds = oldSubjects.map(x => Number(x.subject_id)).sort((a,b)=>a-b);
-    const newIds = [...ids].sort((a,b)=>a-b);
-    const placementChanged = enrollment.class_level !== class_level || enrollment.department !== department;
-    const subjectsChanged = oldIds.join(',') !== newIds.join(',');
-    const hasResults = Number(existingResults[0].n) > 0;
-    if (hasResults && (placementChanged || subjectsChanged) && q.body.clear_results !== true) {
-      throw new Error('This enrollment has recorded results. Confirm that you want to permanently clear all results for this enrollment before changing its class, department or subjects.');
-    }
-    if (hasResults && (placementChanged || subjectsChanged)) {
-      await c.query('DELETE FROM results WHERE enrollment_id=?', [enrollment.id]);
-    }
+    if(!allocated.length)throw new Error('No subjects have been allocated to this class and session.');
+    const allowedIds=new Set(allocated.map(x=>Number(x.subject_id)));
+    if(ids.some(id=>!allowedIds.has(id)))throw new Error('One or more selected subjects are not allocated to this class.');
+    if(allocated.some(x=>Number(x.is_compulsory)===1&&!ids.includes(Number(x.subject_id))))throw new Error('Select every compulsory subject allocated to this class.');
+    const [existingResults]=await c.query('SELECT COUNT(*) n FROM results WHERE enrollment_id=?',[enrollment.id]);
+    const [oldSubjects]=await c.query('SELECT subject_id FROM student_subjects WHERE enrollment_id=?',[enrollment.id]);
+    const oldIds=oldSubjects.map(x=>Number(x.subject_id)).sort((a,b)=>a-b);
+    const newIds=[...ids].sort((a,b)=>a-b);
+    const placementChanged=enrollment.class_level!==class_level || enrollment.department!==normalizedDepartment;
+    const subjectsChanged=oldIds.join(',')!==newIds.join(',');
+    const hasResults=Number(existingResults[0].n)>0;
+    if(hasResults&&(placementChanged||subjectsChanged)&&q.body.clear_results!==true)
+      throw new Error('This enrollment has recorded results. Confirm permanent deletion of its results before changing class, department or subjects.');
+    if(hasResults&&(placementChanged||subjectsChanged))await c.query('DELETE FROM results WHERE enrollment_id=?',[enrollment.id]);
     await c.query('UPDATE students SET surname=?,first_name=?,other_names=?,gender=? WHERE id=?',
-      [surname.trim(), first_name.trim(), other_names.trim(), gender, q.params.id]);
-    await c.query('UPDATE student_enrollments SET class_level=?,department=?,arm=? WHERE id=?',
-      [class_level, department, armFor(department), enrollment.id]);
-    if (subjectsChanged) {
-      await c.query('DELETE FROM student_subjects WHERE enrollment_id=?', [enrollment.id]);
-      for (const id of ids) await c.query('INSERT INTO student_subjects(enrollment_id,subject_id) VALUES(?,?)', [enrollment.id,id]);
+      [surname.trim(),first_name.trim(),other_names.trim(),gender,q.params.id]);
+    await c.query('UPDATE student_enrollments SET class_level=?,department=? WHERE id=?',
+      [class_level,normalizedDepartment,enrollment.id]);
+    if(subjectsChanged){
+      await c.query('DELETE FROM student_subjects WHERE enrollment_id=?',[enrollment.id]);
+      for(const id of ids)await c.query('INSERT INTO student_subjects(enrollment_id,subject_id) VALUES(?,?)',[enrollment.id,id]);
     }
     await c.commit();
-    s.json({ success: true, message: 'Student record updated.' });
-  } catch (e) {
+    s.json({success:true,message:'Student record updated.'});
+  } catch(e) {
     await c.rollback();
-    s.status(400).json({ success: false, message: e.message || 'Student update failed' });
+    s.status(400).json({success:false,message:e.message||'Student update failed'});
   } finally { c.release(); }
 };
-
 
 exports.deleteStudent = async (q, s) => {
   const id = Number(q.params.id);
@@ -463,19 +450,20 @@ exports.activate = async (q, s) => {
 };
 
 async function validateAssignment(data) {
-  const { staff_id, subject_id, class_level, department, session_id } = data;
-  if (![staff_id,subject_id,session_id].every(validId) || !classes.includes(class_level) || !departments.includes(department))
-    throw new Error('Select a valid teacher, subject, class, department and session.');
-  const [[staff]] = await db.query('SELECT id FROM staff WHERE id=? AND status="Active"', [staff_id]);
-  const [[subject]] = await db.query(
-    `SELECT s.id FROM subjects s JOIN department_subjects ds ON ds.subject_id=s.id
-     WHERE s.id=? AND s.is_active=1 AND ds.department=?`, [subject_id,department]
+  const {staff_id,subject_id,class_level,department='',session_id}=data;
+  if(![staff_id,subject_id,session_id].every(validId)||!validPlacement(class_level,department))
+    throw new Error('Select a valid teacher, subject, class, department (for SS only) and session.');
+  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const key=scopeKey(class_level,normalizedDepartment);
+  const [[staff]]=await db.query('SELECT id FROM staff WHERE id=? AND status="Active"',[staff_id]);
+  const [[subject]]=await db.query(
+    `SELECT sub.id FROM class_subjects cs JOIN subjects sub ON sub.id=cs.subject_id
+     WHERE cs.session_id=? AND cs.class_level=? AND cs.scope_key=? AND cs.subject_id=? AND sub.is_active=1`,
+    [session_id,class_level,key,subject_id]
   );
-  const [[session]] = await db.query('SELECT id FROM academic_sessions WHERE id=?', [session_id]);
-  if (!staff || !subject || !session) throw new Error('Teacher, active subject allocation or academic session is invalid.');
-  if (Number(subject_id) === 10) {
-    await assertMarketingClassEligibility(db, [Number(subject_id)], session_id, class_level, department);
-  }
+  const [[session]]=await db.query('SELECT id FROM academic_sessions WHERE id=?',[session_id]);
+  if(!staff||!subject||!session)throw new Error('Teacher, class subject allocation or academic session is invalid.');
+  return {department:normalizedDepartment,scope_key:key};
 }
 
 exports.assignments = async (q, s) => {
@@ -493,33 +481,33 @@ exports.assignments = async (q, s) => {
   } catch (e) { console.error(e); s.status(500).json({ success: false, message: 'Unable to load teacher assignments' }); }
 };
 
-exports.assignment = async (q, s) => {
+exports.assignment = async (q,s) => {
   try {
-    await validateAssignment(q.body || {});
-    const { staff_id,subject_id,class_level,department,session_id } = q.body;
+    const placement=await validateAssignment(q.body||{});
+    const {staff_id,subject_id,class_level,session_id}=q.body;
     await db.query(
-      'INSERT INTO teaching_assignments(staff_id,subject_id,class_level,department,session_id) VALUES(?,?,?,?,?)',
-      [staff_id,subject_id,class_level,department,session_id]
+      'INSERT INTO teaching_assignments(staff_id,subject_id,class_level,department,scope_key,session_id) VALUES(?,?,?,?,?,?)',
+      [staff_id,subject_id,class_level,placement.department,placement.scope_key,session_id]
     );
-    s.status(201).json({ success: true, message: 'Teacher assignment saved.' });
-  } catch (e) {
-    s.status(400).json({ success: false, message: e.code === 'ER_DUP_ENTRY' ? 'This teacher already has this exact assignment.' : e.message });
+    s.status(201).json({success:true,message:'Teacher assignment saved.'});
+  } catch(e) {
+    s.status(400).json({success:false,message:e.code==='ER_DUP_ENTRY'?'This teacher already has this exact assignment.':e.message});
   }
 };
 
-exports.updateAssignment = async (q, s) => {
+exports.updateAssignment = async (q,s) => {
   try {
-    await validateAssignment(q.body || {});
-    const { staff_id,subject_id,class_level,department,session_id } = q.body;
-    const [[existing]] = await db.query('SELECT id FROM teaching_assignments WHERE id=?', [q.params.id]);
-    if (!existing) return s.status(404).json({ success: false, message: 'Assignment not found.' });
+    const placement=await validateAssignment(q.body||{});
+    const {staff_id,subject_id,class_level,session_id}=q.body;
+    const [[existing]]=await db.query('SELECT id FROM teaching_assignments WHERE id=?',[q.params.id]);
+    if(!existing)return s.status(404).json({success:false,message:'Assignment not found.'});
     await db.query(
-      'UPDATE teaching_assignments SET staff_id=?,subject_id=?,class_level=?,department=?,session_id=? WHERE id=?',
-      [staff_id,subject_id,class_level,department,session_id,q.params.id]
+      'UPDATE teaching_assignments SET staff_id=?,subject_id=?,class_level=?,department=?,scope_key=?,session_id=? WHERE id=?',
+      [staff_id,subject_id,class_level,placement.department,placement.scope_key,session_id,q.params.id]
     );
-    s.json({ success: true, message: 'Teacher assignment updated.' });
-  } catch (e) {
-    s.status(400).json({ success: false, message: e.code === 'ER_DUP_ENTRY' ? 'That assignment already exists.' : e.message });
+    s.json({success:true,message:'Teacher assignment updated.'});
+  } catch(e) {
+    s.status(400).json({success:false,message:e.code==='ER_DUP_ENTRY'?'That assignment already exists.':e.message});
   }
 };
 
@@ -549,9 +537,8 @@ exports.subjects = async (q, s) => {
 
 exports.addSubject = async (q, s) => {
   const { subject_name, departments: allocations = [] } = q.body || {};
-  if (!subject_name?.trim() || !Array.isArray(allocations) || !allocations.length ||
-      allocations.some(x => !departments.includes(x.department))) {
-    return s.status(400).json({ success: false, message: 'Enter a subject name and select at least one valid department.' });
+  if (!subject_name?.trim() || !Array.isArray(allocations) || allocations.some(x => !departments.includes(x.department))) {
+    return s.status(400).json({ success: false, message: 'Enter a subject name and provide valid senior department allocations if applicable.' });
   }
   const c = await db.getConnection();
   try {
@@ -602,26 +589,29 @@ exports.updateSubject = async (q, s) => {
 };
 
 exports.classTeachers=async(q,s)=>{
- const [rows]=await db.query(`SELECT a.id,a.staff_id,a.session_id,a.class_level,a.arm,
+ const [rows]=await db.query(`SELECT a.id,a.staff_id,a.session_id,a.class_level,a.department,
  st.staff_no,st.surname,st.first_name,ac.session_name FROM class_teacher_assignments a
  JOIN staff st ON st.id=a.staff_id JOIN academic_sessions ac ON ac.id=a.session_id
- ORDER BY ac.start_date DESC,a.class_level,a.arm`);
+ ORDER BY ac.start_date DESC,a.class_level,a.scope_key`);
  s.json({success:true,assignments:rows});
 };
 exports.saveClassTeacher=async(q,s)=>{
- const {staff_id,session_id,class_level,arm}=q.body||{};
- if(!Number.isInteger(Number(staff_id))||!Number.isInteger(Number(session_id))||
- !['SS1','SS2','SS3'].includes(class_level)||!['A','B'].includes(arm))
- return s.status(400).json({success:false,message:'Select a valid teacher, session, class and arm.'});
+ const {staff_id,session_id,class_level,department=''}=q.body||{};
+ if(!validId(staff_id)||!validId(session_id)||!validPlacement(class_level,department))
+  return s.status(400).json({success:false,message:'Select a valid teacher, session and class. Only SS classes require a department.'});
+ const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+ const key=scopeKey(class_level,normalizedDepartment);
  const [[staff]]=await db.query("SELECT id FROM staff WHERE id=? AND status='Active'",[staff_id]);
  const [[session]]=await db.query('SELECT id FROM academic_sessions WHERE id=?',[session_id]);
  if(!staff||!session)return s.status(400).json({success:false,message:'Teacher or session is not active/valid.'});
  try{
- await db.query(`INSERT INTO class_teacher_assignments(staff_id,session_id,class_level,arm) VALUES(?,?,?,?)
- ON DUPLICATE KEY UPDATE staff_id=VALUES(staff_id)`,[staff_id,session_id,class_level,arm]);
- s.json({success:true,message:'Class teacher assignment saved.'});
+  await db.query(`INSERT INTO class_teacher_assignments(staff_id,session_id,class_level,department,scope_key) VALUES(?,?,?,?,?)
+   ON DUPLICATE KEY UPDATE staff_id=VALUES(staff_id),department=VALUES(department)`,
+   [staff_id,session_id,class_level,normalizedDepartment,key]);
+  s.json({success:true,message:'Class teacher assignment saved.'});
  }catch(e){s.status(400).json({success:false,message:'Unable to save class teacher assignment.'});}
 };
+
 exports.deleteClassTeacher=async(q,s)=>{
  const [r]=await db.query('DELETE FROM class_teacher_assignments WHERE id=?',[q.params.id]);
  s.json({success:true,message:r.affectedRows?'Class teacher assignment removed.':'Assignment not found.'});
@@ -629,81 +619,64 @@ exports.deleteClassTeacher=async(q,s)=>{
 
 
 // Class-specific subject configuration. Existing result rows are never updated or deleted here.
-exports.classSubjects = async (q, s) => {
-  const { session_id, class_level, department } = q.query || {};
-  if (!validId(session_id) || !classes.includes(class_level) || !departments.includes(department))
-    return s.status(400).json({ success:false, message:'Select a valid session, class and department.' });
-  try {
-    const [available] = await db.query(
-      `SELECT sub.id,sub.subject_name,sub.is_active,ds.is_compulsory
-       FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id
-       WHERE ds.department=? AND sub.is_active=1 ORDER BY sub.subject_name`, [department]
-    );
-    const [configured] = await db.query(
-      'SELECT subject_id FROM class_subjects WHERE session_id=? AND class_level=? AND department=?',
-      [session_id,class_level,department]
-    );
-    const [enrollments] = await db.query(
-      'SELECT COUNT(*) AS total FROM student_enrollments WHERE session_id=? AND class_level=? AND department=? AND is_current=1',
-      [session_id,class_level,department]
-    );
-    s.json({success:true, available, selected:configured.map(x=>Number(x.subject_id)), enrollment_count:Number(enrollments[0].total)});
-  } catch(e) {
-    console.error(e); s.status(500).json({success:false,message:'Unable to load class subjects. Apply the class-subject migration first.'});
-  }
+exports.classSubjects = async (q,s) => {
+  const {session_id,class_level,department=''}=q.query||{};
+  if(!validId(session_id)||!validPlacement(class_level,department))
+    return s.status(400).json({success:false,message:'Select a valid session and class. Only SS classes require a department.'});
+  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const key=scopeKey(class_level,normalizedDepartment);
+  try{
+    const [available]=classLevelIsJunior(class_level)
+      ? await db.query('SELECT id,subject_name,is_active,0 AS is_compulsory FROM subjects WHERE is_active=1 ORDER BY subject_name')
+      : await db.query(`SELECT sub.id,sub.subject_name,sub.is_active,ds.is_compulsory
+          FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id
+          WHERE ds.department=? AND sub.is_active=1 ORDER BY sub.subject_name`,[normalizedDepartment]);
+    const [configured]=await db.query('SELECT subject_id,is_compulsory FROM class_subjects WHERE session_id=? AND class_level=? AND scope_key=?',[session_id,class_level,key]);
+    const [[enrollments]]=await db.query('SELECT COUNT(*) AS total FROM student_enrollments WHERE session_id=? AND class_level=? AND department <=> ? AND is_current=1',[session_id,class_level,normalizedDepartment]);
+    s.json({success:true,available,selected:configured.map(x=>Number(x.subject_id)),compulsory_subject_ids:configured.filter(x=>Number(x.is_compulsory)).map(x=>Number(x.subject_id)),enrollment_count:Number(enrollments.total)});
+  }catch(e){console.error(e);s.status(500).json({success:false,message:'Unable to load class subjects. Check the Edgemont class-subject migration.'});}
 };
 
-exports.saveClassSubjects = async (q, s) => {
-  const { session_id, class_level, department, subject_ids = [] } = q.body || {};
-  if (!validId(session_id) || !classes.includes(class_level) || !departments.includes(department) ||
-      !Array.isArray(subject_ids) || !subject_ids.every(validId))
-    return s.status(400).json({success:false,message:'Select a valid session, class, department and subject list.'});
-  const ids=[...new Set(subject_ids.map(Number))];
+exports.saveClassSubjects = async (q,s) => {
+  const {session_id,class_level,department='',subject_ids=[],compulsory_subject_ids=[]}=q.body||{};
+  if(!validId(session_id)||!validPlacement(class_level,department)||!Array.isArray(subject_ids)||!subject_ids.every(validId)||!Array.isArray(compulsory_subject_ids)||!compulsory_subject_ids.every(validId))
+    return s.status(400).json({success:false,message:'Select a valid session, class and subject list.'});
+  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const key=scopeKey(class_level,normalizedDepartment);
+  const ids=[...new Set(subject_ids.map(Number))], compulsory=new Set(compulsory_subject_ids.map(Number));
+  if([...compulsory].some(id=>!ids.includes(id)))return s.status(400).json({success:false,message:'Compulsory subjects must also be selected for this class.'});
   const c=await db.getConnection();
-  try {
+  try{
     await c.beginTransaction();
     const [[session]]=await c.query('SELECT id FROM academic_sessions WHERE id=?',[session_id]);
-    if(!session) throw new Error('Academic session not found.');
-    const [allowed]=ids.length ? await c.query(
-      `SELECT sub.id FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id
-       WHERE ds.department=? AND sub.is_active=1 AND sub.id IN (?)`,[department,ids]
-    ) : [[]];
-    if(allowed.length!==ids.length) throw new Error('One or more selected subjects are inactive or not allocated to this department.');
-    const [oldRows]=await c.query(
-      'SELECT subject_id FROM class_subjects WHERE session_id=? AND class_level=? AND department=? FOR UPDATE',
-      [session_id,class_level,department]
-    );
+    if(!session)throw new Error('Academic session not found.');
+    const [allowed]=classLevelIsJunior(class_level)
+      ? (ids.length?await c.query('SELECT id FROM subjects WHERE is_active=1 AND id IN (?)',[ids]):[[]])
+      : (ids.length?await c.query('SELECT sub.id FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id WHERE ds.department=? AND sub.is_active=1 AND sub.id IN (?)',[normalizedDepartment,ids]):[[]]);
+    if(allowed.length!==ids.length)throw new Error('One or more selected subjects are inactive or not allocated to this class/department.');
+    const [oldRows]=await c.query('SELECT subject_id FROM class_subjects WHERE session_id=? AND class_level=? AND scope_key=? FOR UPDATE',[session_id,class_level,key]);
     const oldIds=oldRows.map(x=>Number(x.subject_id));
-    const added=ids.filter(id=>!oldIds.includes(id));
-    const removed=oldIds.filter(id=>!ids.includes(id));
-    for(const id of added) await c.query(
-      'INSERT INTO class_subjects(session_id,class_level,department,subject_id) VALUES(?,?,?,?)',
-      [session_id,class_level,department,id]
-    );
-    if(added.length) await c.query(
-      `INSERT IGNORE INTO student_subjects(enrollment_id,subject_id)
-       SELECT e.id, cs.subject_id FROM student_enrollments e
-       JOIN class_subjects cs ON cs.session_id=e.session_id AND cs.class_level=e.class_level AND cs.department=e.department
-       WHERE e.session_id=? AND e.class_level=? AND e.department=? AND e.is_current=1 AND cs.subject_id IN (?)`,
-      [session_id,class_level,department,added]
-    );
-    if(removed.length) await c.query(
-      'DELETE FROM class_subjects WHERE session_id=? AND class_level=? AND department=? AND subject_id IN (?)',
-      [session_id,class_level,department,removed]
-    );
-    // Remove only registrations with no result history; registrations backing results are retained.
-    for(const id of removed) await c.query(
-      `DELETE ss FROM student_subjects ss
-       JOIN student_enrollments e ON e.id=ss.enrollment_id
-       WHERE e.session_id=? AND e.class_level=? AND e.department=? AND e.is_current=1
-         AND ss.subject_id=? AND NOT EXISTS(
-           SELECT 1 FROM results r WHERE r.enrollment_id=ss.enrollment_id AND r.subject_id=ss.subject_id
-         )`,[session_id,class_level,department,id]
-    );
+    const added=ids.filter(id=>!oldIds.includes(id)),removed=oldIds.filter(id=>!ids.includes(id));
+    await c.query('DELETE FROM class_subjects WHERE session_id=? AND class_level=? AND scope_key=?',[session_id,class_level,key]);
+    for(const id of ids){
+      let isCompulsory=compulsory.has(id)?1:0;
+      if(!classLevelIsJunior(class_level)){
+        const [[ds]]=await c.query('SELECT is_compulsory FROM department_subjects WHERE department=? AND subject_id=?',[normalizedDepartment,id]);
+        isCompulsory=Number(ds?.is_compulsory||0);
+      }
+      await c.query('INSERT INTO class_subjects(session_id,class_level,department,scope_key,subject_id,is_compulsory) VALUES(?,?,?,?,?,?)',[session_id,class_level,normalizedDepartment,key,id,isCompulsory]);
+    }
+    if(ids.length)await c.query(`INSERT IGNORE INTO student_subjects(enrollment_id,subject_id)
+      SELECT e.id,cs.subject_id FROM student_enrollments e JOIN class_subjects cs
+      ON cs.session_id=e.session_id AND cs.class_level=e.class_level AND cs.scope_key=?
+      WHERE e.session_id=? AND e.class_level=? AND e.department <=> ? AND e.is_current=1 AND cs.subject_id IN (?)`,
+      [key,session_id,class_level,normalizedDepartment,ids]);
+    for(const id of removed)await c.query(`DELETE ss FROM student_subjects ss JOIN student_enrollments e ON e.id=ss.enrollment_id
+      WHERE e.session_id=? AND e.class_level=? AND e.department <=> ? AND e.is_current=1 AND ss.subject_id=?
+      AND NOT EXISTS(SELECT 1 FROM results r WHERE r.enrollment_id=ss.enrollment_id AND r.subject_id=ss.subject_id)`,
+      [session_id,class_level,normalizedDepartment,id]);
     await c.commit();
-    s.json({success:true,message:`Class subjects saved. ${added.length} subject(s) added; ${removed.length} removed from the active list. Existing results and registrations supporting result history were preserved.`,added:added.length,removed:removed.length});
-  } catch(e) {
-    await c.rollback(); console.error(e);
-    s.status(400).json({success:false,message:e.message || 'Unable to save class subjects.'});
-  } finally { c.release(); }
+    s.json({success:true,message:`Class subjects saved. ${added.length} added; ${removed.length} removed from active allocation. Existing results and registrations supporting result history were preserved.`,added:added.length,removed:removed.length});
+  }catch(e){await c.rollback();console.error(e);s.status(400).json({success:false,message:e.message||'Unable to save class subjects.'});}
+  finally{c.release();}
 };
