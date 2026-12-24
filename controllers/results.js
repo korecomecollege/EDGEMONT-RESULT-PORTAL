@@ -76,75 +76,41 @@ exports.publish = async (q, s) => {
   s.json({ success: true, message: 'Result published and now visible in the student portal.' });
 };
 
-exports.broadsheet = async (q, s) => {
-  const { session_id,term_id,class_level,department } = q.query;
-  if (!session_id || !term_id || !class_level || !department)
-    return s.status(400).json({ success: false, message: 'Select all broadsheet filters.' });
-
-  // Arm A is Science. Arm B combines Arts and Commercial into one broadsheet.
-  let departmentFilter;
-  if (department === 'Science') departmentFilter = "e.department='Science'";
-  else if (department === 'Arm B') departmentFilter = "e.department IN ('Arts','Commercial')";
-  else return s.status(400).json({ success:false,message:'Select Science (Arm A) or Arts + Commercial (Arm B).' });
-
-  try {
-    const [rows] = await db.query(
-      `SELECT st.id,st.surname,st.first_name,st.other_names,e.department,
-              sub.subject_name,r.total_score
-       FROM student_enrollments e
-       JOIN students st ON st.id=e.student_id
-       JOIN student_subjects ss ON ss.enrollment_id=e.id
-       JOIN subjects sub ON sub.id=ss.subject_id
-       LEFT JOIN results r ON r.enrollment_id=e.id AND r.subject_id=sub.id AND r.term_id=?
-         AND r.status='Published'
-       WHERE e.session_id=? AND e.class_level=? AND ${departmentFilter} AND e.is_current=1
-       ORDER BY st.surname,st.first_name,st.other_names`,
-      [term_id,session_id,class_level]
-    );
-
-    const map = new Map();
-    for (const x of rows) {
-      if (!map.has(x.id)) map.set(x.id, {
-        surname:x.surname,
-        first_name:x.first_name,
-        other_names:x.other_names,
-        department:x.department,
-        name:[x.surname,x.first_name,x.other_names].filter(Boolean).join(' '),
-        subjects:{}
-      });
-      map.get(x.id).subjects[x.subject_name] = x.total_score === null ? '' : Number(x.total_score);
+exports.broadsheet = async (q,s) => {
+  const {session_id,term_id,class_level,department=''}=q.query||{};
+  const junior=String(class_level||'').startsWith('JSS');
+  if(!session_id||!term_id||!class_level||!['JSS1','JSS2','JSS3','SS1','SS2','SS3'].includes(class_level)||
+     (junior?!!department:!['Science','Arts','Commercial'].includes(department)))
+    return s.status(400).json({success:false,message:'Select a valid session, term and class. Senior classes also require a department.'});
+  const normalizedDepartment=junior?null:department;
+  try{
+    const [rows]=await db.query(`SELECT st.id,st.surname,st.first_name,st.other_names,e.department,
+      sub.subject_name,r.total_score FROM student_enrollments e
+      JOIN students st ON st.id=e.student_id
+      JOIN student_subjects ss ON ss.enrollment_id=e.id
+      JOIN subjects sub ON sub.id=ss.subject_id
+      LEFT JOIN results r ON r.enrollment_id=e.id AND r.subject_id=sub.id AND r.term_id=? AND r.status='Published'
+      WHERE e.session_id=? AND e.class_level=? AND e.department <=> ? AND e.is_current=1
+      ORDER BY st.surname,st.first_name,st.other_names`,
+      [term_id,session_id,class_level,normalizedDepartment]);
+    const map=new Map();
+    for(const x of rows){
+      if(!map.has(x.id))map.set(x.id,{surname:x.surname,first_name:x.first_name,other_names:x.other_names,
+        department:x.department,name:[x.surname,x.first_name,x.other_names].filter(Boolean).join(' '),subjects:{}});
+      map.get(x.id).subjects[x.subject_name]=x.total_score===null?'':Number(x.total_score);
     }
-
-    const subjects = [...new Set(rows.map(x=>x.subject_name))].sort((a,b)=>a.localeCompare(b));
-    const students = [...map.values()].map(x => {
-      const scores = Object.values(x.subjects).filter(n=>n!=='');
-      const total = scores.reduce((a,b)=>a+b,0);
-      return { ...x,total:+total.toFixed(2),average:scores.length?+(total/scores.length).toFixed(2):0 };
+    const subjects=[...new Set(rows.map(x=>x.subject_name))].sort((a,b)=>a.localeCompare(b));
+    const students=[...map.values()].map(x=>{
+      const scores=Object.values(x.subjects).filter(n=>n!=='');
+      const total=scores.reduce((a,b)=>a+b,0);
+      return {...x,total:+total.toFixed(2),average:scores.length?+(total/scores.length).toFixed(2):0};
     });
-
-    // Keep the academic position value, but never use it to order the broadsheet.
-    const ranked = [...students].sort((a,b)=>
-      b.average-a.average ||
-      a.surname.localeCompare(b.surname) ||
-      a.first_name.localeCompare(b.first_name)
-    );
+    const ranked=[...students].sort((a,b)=>b.average-a.average||a.surname.localeCompare(b.surname)||a.first_name.localeCompare(b.first_name));
     let previous=null,rank=0;
-    ranked.forEach((x,i)=>{
-      if(previous===null||x.average!==previous) rank=i+1;
-      x.position=rank;
-      previous=x.average;
-    });
-
-    students.sort((a,b)=>
-      a.surname.localeCompare(b.surname) ||
-      a.first_name.localeCompare(b.first_name) ||
-      (a.other_names||'').localeCompare(b.other_names||'')
-    );
-    return s.json({ success:true,subjects,students });
-  } catch (e) {
-    console.error('Broadsheet generation failed:',e);
-    return s.status(500).json({success:false,message:'Unable to generate the class broadsheet.'});
-  }
+    ranked.forEach((x,i)=>{if(previous===null||x.average!==previous)rank=i+1;x.position=rank;previous=x.average;});
+    students.sort((a,b)=>a.surname.localeCompare(b.surname)||a.first_name.localeCompare(b.first_name)||(a.other_names||'').localeCompare(b.other_names||''));
+    return s.json({success:true,subjects,students});
+  }catch(e){console.error('Broadsheet generation failed:',e);return s.status(500).json({success:false,message:'Unable to generate the class broadsheet.'});}
 };
 
 exports.pin = async (q, s) => {
@@ -168,7 +134,7 @@ exports.check = async (q, s) => {
       `SELECT st.id, st.surname, st.first_name, st.other_names,
               st.admission_no, st.gender,
               e.id AS enrollment_id,
-              e.class_level, e.department, e.arm,
+              e.class_level, e.department, ,
               ac.session_name, t.term_name
        FROM students st
        JOIN student_enrollments e ON e.student_id = st.id
@@ -264,7 +230,7 @@ exports.studentResults = async (q, s) => {
     if (!sessionId) return s.status(404).json({ success:false,message:'No academic enrollment is linked to this student account.' });
     const [[student]] = await db.query(
       `SELECT st.admission_no,st.surname,st.first_name,st.other_names,
-              e.class_level,e.department,e.arm,ac.session_name
+              e.class_level,e.department,,ac.session_name
        FROM students st JOIN student_enrollments e ON e.student_id=st.id
        JOIN academic_sessions ac ON ac.id=e.session_id
        WHERE st.id=? AND e.session_id=? LIMIT 1`,
@@ -397,7 +363,7 @@ exports.adminStudentResult = async (q, s) => {
   try {
     const [[student]] = await db.query(
       `SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,
-              e.id enrollment_id,e.class_level,e.department,e.arm,e.session_id,
+              e.id enrollment_id,e.class_level,e.department,,e.session_id,
               ac.session_name,t.term_name
        FROM students st
        JOIN student_enrollments e ON e.student_id=st.id
@@ -469,7 +435,7 @@ exports.adminStudentResultLookup = async (q, s) => {
   if(search.length<2&&!studentId)return s.status(400).json({success:false,message:'Enter at least two characters of the student name or admission number.'});
   try{
     if(!studentId){
-      const [students]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,e.id enrollment_id,e.class_level,e.department,e.arm,ac.session_name
+      const [students]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,e.id enrollment_id,e.class_level,e.department,,ac.session_name
       FROM students st JOIN student_enrollments e ON e.student_id=st.id JOIN academic_sessions ac ON ac.id=e.session_id
       WHERE st.status='Active' AND e.session_id=? AND (
         CONCAT_WS(' ',st.surname,st.first_name,st.other_names) LIKE ?
@@ -481,7 +447,7 @@ exports.adminStudentResultLookup = async (q, s) => {
       await db.query('INSERT INTO audit_logs(user_id,action,entity_type,details) VALUES(?,?,?,?)',[q.user.id,'ADMIN_SEARCH_STUDENT_RESULT','StudentResult',JSON.stringify({search,session_id:sessionId,term_id:termId,matches:students.length})]);
       return s.json({success:true,students});
     }
-    const [[student]]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,e.id enrollment_id,e.class_level,e.department,e.arm,ac.session_name
+    const [[student]]=await db.query(`SELECT st.id,st.admission_no,st.surname,st.first_name,st.other_names,st.gender,e.id enrollment_id,e.class_level,e.department,,ac.session_name
       FROM students st JOIN student_enrollments e ON e.student_id=st.id JOIN academic_sessions ac ON ac.id=e.session_id
       WHERE st.id=? AND st.status='Active' AND e.session_id=? LIMIT 1`,[studentId,sessionId]);
     if(!student)return s.status(404).json({success:false,message:'Student not found in the selected academic session.'});
