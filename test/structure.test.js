@@ -39,9 +39,10 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /UNIQUE KEY uq_payment_provider_reference/);
   assert.match(financeMigration, /UNIQUE KEY uq_gateway_event/);
   assert.match(financeMigration, /payment_channel ENUM\('Manual'\)/);
-  assert.match(financeMigration, /ENUM\('Cash','BankTransfer','POS','Other'\)/);
+  assert.match(financeMigration, /ENUM\('Cash','Transfer','POS'\)/);
   assert.match(financeMigration, /ENUM\('Pending','Confirmed','Failed','Reversed'\)/);
-  assert.match(financeMigration, /ENUM\('Admin','Teacher','Student','FinanceOfficer'\)/);
+  assert.match(financeMigration, /ENUM\('Admin','Teacher','Student'\)/);
+  assert.doesNotMatch(financeMigration, /FinanceOfficer/);
   assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
   assert.match(financeMigration, /bank_transaction_reference VARCHAR\(120\) NULL/);
   assert.match(financeMigration, /paid_date DATE NOT NULL/);
@@ -74,4 +75,23 @@ test('teacher controller exposes score and class-teacher workflows', () => {
 test('Express application can be loaded for local and Vercel hosting', () => {
   const app = require('../app');
   assert.equal(typeof app, 'function');
+});
+
+test('finance module exposes manual payment methods and dedicated access controls', () => {
+  const finance = fs.readFileSync(path.join(root, 'controllers/finance.js'), 'utf8');
+  const api = fs.readFileSync(path.join(root, 'routes/api.js'), 'utf8');
+  const page = fs.readFileSync(path.join(root, 'public/finance.html'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
+  for (const method of ['Cash', 'Transfer', 'POS']) assert.ok(finance.includes(method));
+  assert.ok(finance.includes('Africa/Lagos'));
+  assert.match(finance, /payment_number/);
+  assert.match(finance, /receipt_number/);
+  assert.ok(api.includes("roles('Admin')"));
+  assert.ok(!api.includes('FinanceOfficer'));
+  assert.match(page, /name="payment_method"/);
+  assert.match(page, /value="Transfer"/);
+  assert.match(page, /value="Cash"/);
+  assert.match(page, /value="POS"/);
+  assert.match(script, /daily_total/);
+  assert.match(script, /role!=='Admin'/);
 });

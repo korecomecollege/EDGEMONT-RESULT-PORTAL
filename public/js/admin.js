@@ -622,3 +622,4 @@ $('classTeacherForm').elements.class_level.onchange=()=>syncDepartmentControl($(
 $('bf').elements.class_level.onchange=()=>syncDepartmentControl($('bf').elements.class_level,$('bf').elements.department);
 syncDepartmentControl($('classTeacherForm').elements.class_level,$('classTeacherDepartment'));
 syncDepartmentControl($('bf').elements.class_level,$('bf').elements.department);
+
