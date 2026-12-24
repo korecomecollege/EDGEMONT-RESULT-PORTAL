@@ -112,3 +112,21 @@ test('finance management provides admin-only fee setup and student bill generati
   assert.match(api, /financeManagement\.generateBill/);
   assert.match(api, /roles\('Admin'\), financeManagement/);
 });
+
+
+test('finance allocates confirmed receipts to oldest bill items and tracks unapplied credit', () => {
+  const finance = fs.readFileSync(path.join(root, 'controllers/finance.js'), 'utf8');
+  const page = fs.readFileSync(path.join(root, 'public/finance.html'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
+  assert.match(finance, /INSERT INTO payment_allocations/);
+  assert.match(finance, /ORDER BY b\.issue_date,b\.id,i\.id/);
+  assert.match(finance, /allocated_amount/);
+  assert.match(finance, /unapplied_credit/);
+  assert.match(finance, /GREATEST\(0,i\.line_amount-COALESCE\(a\.allocated,0\)\)/);
+  assert.match(page, /id="setupSection"/);
+  assert.match(page, /id="feeStructureForm"/);
+  assert.match(page, /id="billForm"/);
+  assert.match(script, /\/api\/finance\/fee-structures/);
+  assert.match(script, /\/api\/finance\/accounts\//);
+  assert.match(script, /accountCredit/);
+});
