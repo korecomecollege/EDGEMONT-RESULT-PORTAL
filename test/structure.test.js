@@ -95,3 +95,20 @@ test('finance module exposes manual payment methods and dedicated access control
   assert.match(script, /daily_total/);
   assert.match(script, /role!=='Admin'/);
 });
+
+
+test('finance management provides admin-only fee setup and student bill generation', () => {
+  const management = require('../controllers/finance-management');
+  const api = fs.readFileSync(path.join(root, 'routes/api.js'), 'utf8');
+  for (const name of ['categories', 'createCategory', 'feeStructures', 'saveFeeStructure', 'generateBill']) {
+    assert.equal(typeof management[name], 'function', name + ' controller must be available');
+  }
+  for (const endpoint of [
+    "/finance/categories", "/finance/fee-structures",
+    "/finance/accounts/:enrollmentId/bills"
+  ]) {
+    assert.ok(api.includes(endpoint), endpoint + ' route must exist');
+  }
+  assert.match(api, /financeManagement\.generateBill/);
+  assert.match(api, /roles\('Admin'\), financeManagement/);
+});
