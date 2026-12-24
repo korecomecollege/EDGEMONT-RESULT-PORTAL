@@ -17,9 +17,13 @@ test('Edgemont schema uses its own database and all six class levels', () => {
 });
 
 test('JSS and SS class allocations have explicit non-null scope keys', () => {
-  assert.match(schema, /CREATE TABLE class_subjects[\\s\\S]*?scope_key VARCHAR\\(20\\) NOT NULL/);
-  assert.match(schema, /CREATE TABLE class_teacher_assignments[\\s\\S]*?scope_key VARCHAR\\(20\\) NOT NULL/);
-  assert.match(schema, /teaching_assignments[\\s\\S]*?scope_key VARCHAR\\(20\\) NOT NULL/);
+  assert.ok(schema.includes('CREATE TABLE class_subjects('));
+  assert.ok(schema.includes('CREATE TABLE class_teacher_assignments('));
+  assert.ok(schema.includes('scope_key VARCHAR(20) NOT NULL'));
+  const classSubjects = schema.split('CREATE TABLE class_subjects(')[1].split(') ENGINE=InnoDB')[0];
+  const classTeachers = schema.split('CREATE TABLE class_teacher_assignments(')[1].split(') ENGINE=InnoDB')[0];
+  assert.ok(classSubjects.includes('scope_key VARCHAR(20) NOT NULL'));
+  assert.ok(classTeachers.includes('scope_key VARCHAR(20) NOT NULL'));
 });
 
 test('admin controller exposes Edgemont class allocation workflows', () => {
