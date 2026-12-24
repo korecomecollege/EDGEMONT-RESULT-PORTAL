@@ -52,6 +52,7 @@ async function loadAccount(enrollmentId){
  $('adjustmentBillItem').innerHTML='<option value="">Select an outstanding bill item</option>'+options.map(i=>'<option value="'+Number(i.id)+'">'+esc(i.label)+'</option>').join('');
  $('billAdjustmentForm').hidden=!options.length;
  $('adjustmentMessage').textContent=options.length?'Only outstanding bill items can be adjusted.':'No outstanding bill items are available for adjustment.';
+ $('adjustmentHistory').innerHTML=d.adjustments.length?'<table><thead><tr><th>Date</th><th>Bill item</th><th>Type</th><th>Amount</th><th>Reason</th></tr></thead><tbody>'+d.adjustments.map(a=>'<tr><td>'+esc(a.created_at)+'</td><td>'+esc((d.bills.find(b=>Number(b.id)===Number(a.bill_id))?.items||[]).find(i=>Number(i.id)===Number(a.bill_item_id))?.description||'Bill item')+'</td><td>'+esc(a.adjustment_type)+'</td><td>'+naira(a.amount)+'</td><td>'+esc(a.reason)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No discounts or waivers recorded for this account.</p>';
  $('billMessage').textContent='';
  $('accountPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
