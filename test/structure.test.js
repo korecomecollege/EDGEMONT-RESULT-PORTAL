@@ -85,10 +85,12 @@ test('finance module exposes manual payment methods and dedicated access control
   assert.ok(finance.includes('Africa/Lagos'));
   assert.match(finance, /payment_number/);
   assert.match(finance, /receipt_number/);
-  assert.ok(api.includes("roles('Admin','FinanceOfficer')"));
+  assert.ok(api.includes("roles('Admin')"));
+  assert.ok(!api.includes('FinanceOfficer'));
   assert.match(page, /name="payment_method"/);
   assert.match(page, /value="Transfer"/);
   assert.match(page, /value="Cash"/);
   assert.match(page, /value="POS"/);
   assert.match(script, /daily_total/);
+  assert.match(script, /role!=='Admin'/);
 });
