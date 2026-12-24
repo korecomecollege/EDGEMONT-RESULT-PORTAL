@@ -14,7 +14,6 @@ CREATE TABLE teaching_assignments(id INT AUTO_INCREMENT PRIMARY KEY,staff_id INT
 CREATE TABLE results(id BIGINT AUTO_INCREMENT PRIMARY KEY,enrollment_id INT NOT NULL,subject_id INT NOT NULL,term_id TINYINT NOT NULL,ca_score DECIMAL(6,2) NOT NULL,exam_score DECIMAL(6,2) NOT NULL,total_score DECIMAL(6,2) NOT NULL,grade ENUM('A1','B2','B3','C4','C5','C6','D7','E8','F9') NOT NULL,status ENUM('Draft','Submitted','Approved','Published') DEFAULT 'Draft',entered_by INT NULL,submitted_at DATETIME,approved_by INT NULL,approved_at DATETIME,published_at DATETIME,admin_edited_at DATETIME,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,UNIQUE(enrollment_id,subject_id,term_id),FOREIGN KEY(enrollment_id) REFERENCES student_enrollments(id),FOREIGN KEY(subject_id) REFERENCES subjects(id),FOREIGN KEY(term_id) REFERENCES terms(id),FOREIGN KEY(entered_by) REFERENCES users(id),FOREIGN KEY(approved_by) REFERENCES users(id)) ENGINE=InnoDB;
 CREATE TABLE result_pins(id INT AUTO_INCREMENT PRIMARY KEY,student_id INT UNIQUE NOT NULL,pin_hash VARCHAR(255) NOT NULL,is_active TINYINT DEFAULT 1,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,FOREIGN KEY(student_id) REFERENCES students(id)) ENGINE=InnoDB;
 CREATE TABLE audit_logs(id BIGINT AUTO_INCREMENT PRIMARY KEY,user_id INT NULL,action VARCHAR(80) NOT NULL,entity_type VARCHAR(80) NOT NULL,entity_id VARCHAR(80),details JSON,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(user_id) REFERENCES users(id)) ENGINE=InnoDB;
-INSERT IGNORE INTO subjects(subject_name) VALUES('Mathematics'),('Further Mathematics'),('English 1'),('English 3'),('Physics'),('Biology'),('Chemistry'),('Civic'),('Agricultural Science'),('Marketing'),('Economics'),('Geography'),('Data Processing'),('Livestock'),('CRS'),('Government'),('Literature'),('Yoruba'),('Commerce'),('Accounting');
 
 CREATE TABLE class_subjects(
  id INT AUTO_INCREMENT PRIMARY KEY,
@@ -57,10 +56,6 @@ CREATE TABLE class_teacher_comments(
 ) ENGINE=InnoDB;
 
 -- General compulsory subjects for all senior departments; Further Mathematics is available but optional.
-INSERT IGNORE INTO department_subjects(department,subject_id,is_compulsory)
 SELECT d.department,s.id,IF(s.subject_name IN('Mathematics','English 1','English 3','Civic','Marketing','Economics','Data Processing'),1,0)
 FROM (SELECT 'Science' department UNION ALL SELECT 'Arts' UNION ALL SELECT 'Commercial') d
 JOIN subjects s ON s.subject_name IN('Mathematics','Further Mathematics','English 1','English 3','Civic','Marketing','Economics','Data Processing','Agricultural Science');
-INSERT IGNORE INTO department_subjects(department,subject_id,is_compulsory) SELECT 'Science',id,0 FROM subjects WHERE subject_name IN('Physics','Biology','Chemistry','Geography','Livestock');
-INSERT IGNORE INTO department_subjects(department,subject_id,is_compulsory) SELECT 'Arts',id,0 FROM subjects WHERE subject_name IN('CRS','Government','Literature','Yoruba');
-INSERT IGNORE INTO department_subjects(department,subject_id,is_compulsory) SELECT 'Commercial',id,0 FROM subjects WHERE subject_name IN('Government','Commerce','Accounting');
