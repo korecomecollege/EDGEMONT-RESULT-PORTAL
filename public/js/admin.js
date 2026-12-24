@@ -53,6 +53,7 @@ async function loadLookups() {
   fillSessionSelect('broadsheetSession');
   fillSessionSelect('publishSession');
   fillSessionSelect('adminResultSession');
+  fillSessionSelect('classSubjectSession');
   const sf=$('sf');
   syncDepartmentControl(sf.elements.class_level,sf.elements.department);
   await renderSubjectChecks('subjects',sf.elements.class_level.value,sf.elements.department.value,sf.elements.session_id.value);
@@ -561,7 +562,7 @@ $('adminResultPng').onclick=()=>{
 async function init(){
   try{
     await Promise.all([loadLookups(),loadTeachers()]);
-    refreshAssignmentSubjects();
+    await refreshAssignmentSubjects();
     await Promise.all([loadDashboard(),loadStudents(),loadAssignments(),loadSubjects(),loadSessions(),loadResults(),loadClassTeacherAssignments()]);
   }catch(e){$('sm').textContent='Dashboard loading error: '+e.message;console.error(e);}
 }
@@ -617,3 +618,7 @@ $('saveClassSubjects').onclick=async()=>{
 $('classSubjectLevel').onchange=()=>loadClassSubjectChoices().catch(e=>$('classSubjectMessage').textContent=e.message);
 $('classSubjectDepartment').onchange=()=>loadClassSubjectChoices().catch(e=>$('classSubjectMessage').textContent=e.message);
 $('classSubjectSession').onchange=()=>loadClassSubjectChoices().catch(e=>$('classSubjectMessage').textContent=e.message);
+$('classTeacherForm').elements.class_level.onchange=()=>syncDepartmentControl($('classTeacherForm').elements.class_level,$('classTeacherDepartment'));
+$('bf').elements.class_level.onchange=()=>syncDepartmentControl($('bf').elements.class_level,$('bf').elements.department);
+syncDepartmentControl($('classTeacherForm').elements.class_level,$('classTeacherDepartment'));
+syncDepartmentControl($('bf').elements.class_level,$('bf').elements.department);
