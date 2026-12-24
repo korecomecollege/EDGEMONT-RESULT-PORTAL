@@ -20,7 +20,7 @@ Independent result management application for Edgemont International School.
 2. Copy `.env.example` to `.env` and provide Edgemont-only credentials and a unique JWT secret.
 3. Import `database/schema.sql` into the Edgemont database.
 4. Create Edgemont's subject catalog in Admin > Subject management. Allocate subjects to the relevant SS departments, then configure each class in Class-specific subject allocation. JSS subjects are allocated directly by class.\n5. Install dependencies with `npm install`.
-6. Create the first administrator using the provided setup process.
+6. Create the first administrator from a trusted local terminal with `npm run create-admin`; choose a unique username and a strong password of at least 12 characters.
 7. Start locally with `npm start`.
 
 Never use credentials, databases, backups, or production infrastructure belonging to another school. Do not commit `.env`, student records, database dumps, or private credentials.
