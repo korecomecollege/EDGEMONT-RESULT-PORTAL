@@ -139,8 +139,14 @@ exports.generateBill = async (req, res) => {
        FROM fee_structures f JOIN fee_categories c ON c.id=f.fee_category_id
        WHERE f.session_id=? AND f.term_id=? AND f.class_level=? AND f.is_active=1
          AND f.scope_key IN ('ALL',?)
-       ORDER BY CASE WHEN f.scope_key=? THEN 0 ELSE 1 END,c.name`,
-      [enrollment.session_id,termId,enrollment.class_level,scopeKey,scopeKey]
+         AND (f.scope_key=? OR NOT EXISTS (
+           SELECT 1 FROM fee_structures specific
+           WHERE specific.session_id=f.session_id AND specific.term_id=f.term_id
+             AND specific.class_level=f.class_level AND specific.scope_key=?
+             AND specific.fee_category_id=f.fee_category_id AND specific.is_active=1
+         ))
+       ORDER BY c.name`,
+      [enrollment.session_id,termId,enrollment.class_level,scopeKey,scopeKey,scopeKey]
     );
     if (!fees.length) throw new Error('No active fee structure is configured for this student\'s class, department, session and term.');
     const total = fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);

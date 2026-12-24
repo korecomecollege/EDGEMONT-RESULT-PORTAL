@@ -34,10 +34,12 @@ exports.dashboard = async (q, s) => {
       'SELECT COALESCE(SUM(amount),0) total FROM payments WHERE status="Confirmed"'
     );
     const [[outstanding]] = await db.query(
-      `SELECT COALESCE(SUM(billed.total_amount),0)-COALESCE(SUM(received.total_amount),0) amount
-       FROM (SELECT COALESCE(SUM(i.line_amount),0) total_amount FROM student_bill_items i
-             JOIN student_bills b ON b.id=i.bill_id WHERE b.status IN ('Issued','PartiallyPaid','Paid')) billed
-       CROSS JOIN (SELECT COALESCE(SUM(amount),0) total_amount FROM payments WHERE status='Confirmed') received`
+      `SELECT COALESCE(SUM(i.line_amount-COALESCE(a.allocated,0)),0) amount
+       FROM student_bill_items i
+       JOIN student_bills b ON b.id=i.bill_id
+       LEFT JOIN (SELECT bill_item_id,SUM(amount) allocated FROM payment_allocations GROUP BY bill_item_id) a
+         ON a.bill_item_id=i.id
+       WHERE b.status IN ('Issued','PartiallyPaid','Paid')`
     );
     const breakdown = { Cash: 0, Transfer: 0, POS: 0 };
     for (const row of methods) if (Object.hasOwn(breakdown, row.payment_method)) breakdown[row.payment_method] = money(row.total);
@@ -60,7 +62,12 @@ exports.students = async (q, s) => {
               e.id enrollment_id,e.class_level,e.department,ac.session_name,
               COALESCE((SELECT SUM(i.line_amount) FROM student_bills b JOIN student_bill_items i ON i.bill_id=b.id
                         WHERE b.enrollment_id=e.id AND b.status IN ('Issued','PartiallyPaid','Paid')),0) billed,
-              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.enrollment_id=e.id AND p.status='Confirmed'),0) paid
+              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.enrollment_id=e.id AND p.status='Confirmed'),0) paid,
+              COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa
+                        JOIN payments p ON p.id=pa.payment_id AND p.status='Confirmed'
+                        JOIN student_bill_items bi ON bi.id=pa.bill_item_id
+                        JOIN student_bills b ON b.id=bi.bill_id
+                        WHERE b.enrollment_id=e.id),0) allocated
        FROM students st JOIN student_enrollments e ON e.student_id=st.id
        JOIN academic_sessions ac ON ac.id=e.session_id
        WHERE st.status='Active' AND e.is_current=1
@@ -68,7 +75,7 @@ exports.students = async (q, s) => {
        ORDER BY st.surname,st.first_name LIMIT 50`,
       [like]
     );
-    s.json({ success: true, students: students.map(x => ({ ...x, billed: money(x.billed), paid: money(x.paid), balance: Math.max(0, money(x.billed)-money(x.paid)) })) });
+    s.json({ success: true, students: students.map(x => ({ ...x, billed: money(x.billed), paid: money(x.paid), balance: Math.max(0, money(x.billed)-money(x.allocated)), allocated:money(x.allocated) })) });
   } catch (e) {
     console.error('Finance student search:', e);
     s.status(500).json({ success: false, message: 'Unable to search student accounts' });
@@ -88,7 +95,10 @@ exports.account = async (q, s) => {
     if (!student) return s.status(404).json({ success: false, message: 'Student enrollment not found' });
     const [bills] = await db.query(
       `SELECT b.id,b.bill_number,b.status,b.issue_date,b.due_date,
-              COALESCE(SUM(i.line_amount),0) total
+              COALESCE(SUM(i.line_amount),0) total,
+              COALESCE((SELECT SUM(pa.amount) FROM student_bill_items bi
+                        JOIN payment_allocations pa ON pa.bill_item_id=bi.id
+                        WHERE bi.bill_id=b.id),0) allocated
        FROM student_bills b LEFT JOIN student_bill_items i ON i.bill_id=b.id
        WHERE b.enrollment_id=? GROUP BY b.id ORDER BY b.created_at DESC`,
       [enrollmentId]
@@ -102,8 +112,10 @@ exports.account = async (q, s) => {
     );
     const billed = bills.filter(x => x.status !== 'Cancelled' && x.status !== 'Draft').reduce((a,x)=>a+money(x.total),0);
     const paid = payments.filter(x=>x.status==='Confirmed').reduce((a,x)=>a+money(x.amount),0);
-    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total)})),
-      payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, balance: Math.max(0,billed-paid) });
+    const allocated = bills.reduce((a,x)=>a+money(x.allocated),0);
+    s.json({ success: true, student, bills: bills.map(x=>({...x,total:money(x.total),allocated:money(x.allocated),outstanding:Math.max(0,money(x.total)-money(x.allocated))})),
+      payments: payments.map(x=>({...x,amount:money(x.amount)})), billed, paid, allocated,
+      unapplied_credit:Math.max(0,paid-allocated), balance: Math.max(0,billed-allocated) });
   } catch (e) {
     console.error('Finance account:', e);
     s.status(500).json({ success: false, message: 'Unable to load student account' });
@@ -119,7 +131,7 @@ exports.recordPayment = async (q, s) => {
   const narration = String(q.body?.narration || '').trim().slice(0, 255);
   if (!Number.isSafeInteger(studentId) || studentId < 1 ||
       !Number.isSafeInteger(enrollmentId) || enrollmentId < 1 ||
-      !Number.isFinite(amount) || amount <= 0 || amount > 9999999999.99 ||
+      !Number.isFinite(amount) || amount <= 0 || amount > 9999999999.99 || Math.round(amount * 100) !== amount * 100 ||
       !METHODS.has(method) || !validDate(paidDate)) {
     return s.status(400).json({ success: false, message: 'Enter a valid student, amount, payment method and transaction date.' });
   }
@@ -144,16 +156,66 @@ exports.recordPayment = async (q, s) => {
       'INSERT INTO payment_receipts(receipt_number,payment_id,issued_by) VALUES(?,?,?)',
       [receiptNumber, insert.insertId, q.user.id]
     );
+
+    // Allocate confirmed receipts to the oldest outstanding bill items first.
+    const [openBills] = await connection.query(
+      `SELECT id FROM student_bills
+       WHERE enrollment_id=? AND status IN ('Issued','PartiallyPaid')
+       ORDER BY issue_date,id FOR UPDATE`,
+      [enrollmentId]
+    );
+    let remainingCents = Math.round(amount * 100);
+    const allocations = [];
+    if (openBills.length && remainingCents > 0) {
+      const [items] = await connection.query(
+        `SELECT i.id bill_item_id,b.id bill_id,
+                GREATEST(0,i.line_amount-COALESCE(SUM(pa.amount),0)) outstanding
+         FROM student_bill_items i
+         JOIN student_bills b ON b.id=i.bill_id
+         LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id
+         WHERE b.enrollment_id=? AND b.status IN ('Issued','PartiallyPaid')
+         GROUP BY i.id,b.id,i.line_amount
+         HAVING outstanding>0
+         ORDER BY b.issue_date,b.id,i.id`,
+        [enrollmentId]
+      );
+      for (const item of items) {
+        if (remainingCents <= 0) break;
+        const dueCents = Math.round(Number(item.outstanding) * 100);
+        const allocateCents = Math.min(remainingCents, dueCents);
+        if (allocateCents <= 0) continue;
+        const allocation = allocateCents / 100;
+        await connection.query(
+          'INSERT INTO payment_allocations(payment_id,bill_item_id,amount) VALUES(?,?,?)',
+          [insert.insertId,item.bill_item_id,allocation]
+        );
+        allocations.push({ bill_item_id:Number(item.bill_item_id),bill_id:Number(item.bill_id),amount:allocation });
+        remainingCents -= allocateCents;
+      }
+      await connection.query(
+        `UPDATE student_bills b
+         SET status=CASE
+           WHEN (SELECT COALESCE(SUM(i.line_amount),0) FROM student_bill_items i WHERE i.bill_id=b.id)
+             <= (SELECT COALESCE(SUM(pa.amount),0) FROM student_bill_items i
+                 LEFT JOIN payment_allocations pa ON pa.bill_item_id=i.id WHERE i.bill_id=b.id)
+           THEN 'Paid' ELSE 'PartiallyPaid' END
+         WHERE b.enrollment_id=? AND b.status IN ('Issued','PartiallyPaid')`,
+        [enrollmentId]
+      );
+    }
+    const allocated = allocations.reduce((sum,x)=>sum+x.amount,0);
+    const unappliedCredit = remainingCents / 100;
     await connection.query(
       'INSERT INTO financial_audit_logs(user_id,action,entity_type,entity_id,details) VALUES(?,?,?,?,?)',
       [q.user.id, 'PAYMENT_RECORDED', 'payment', String(insert.insertId),
        JSON.stringify({ payment_number: paymentNumber, receipt_number: receiptNumber, student_id: studentId,
-         enrollment_id: enrollmentId, amount, payment_method: method, paid_date: paidDate })]
+         enrollment_id: enrollmentId, amount, allocated_amount:allocated, unapplied_credit:unappliedCredit,
+         allocations, payment_method: method, paid_date: paidDate })]
     );
     await connection.commit();
     s.status(201).json({ success: true, payment_id: insert.insertId, payment_number: paymentNumber,
       receipt_number: receiptNumber, amount, payment_method: method, paid_date: paidDate,
-      message: 'Payment recorded and receipt number generated.' });
+      message: 'Payment recorded, allocated to outstanding bills where available, and receipt generated.' });
   } catch (e) {
     await connection.rollback();
     console.error('Finance payment:', e);
