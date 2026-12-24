@@ -55,7 +55,3 @@ CREATE TABLE class_teacher_comments(
  FOREIGN KEY(staff_id) REFERENCES staff(id)
 ) ENGINE=InnoDB;
 
--- General compulsory subjects for all senior departments; Further Mathematics is available but optional.
-SELECT d.department,s.id,IF(s.subject_name IN('Mathematics','English 1','English 3','Civic','Marketing','Economics','Data Processing'),1,0)
-FROM (SELECT 'Science' department UNION ALL SELECT 'Arts' UNION ALL SELECT 'Commercial') d
-JOIN subjects s ON s.subject_name IN('Mathematics','Further Mathematics','English 1','English 3','Civic','Marketing','Economics','Data Processing','Agricultural Science');
