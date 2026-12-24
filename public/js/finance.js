@@ -1,5 +1,5 @@
 const role=sessionStorage.getItem('kr');
-if(!API.token()||!['Admin','FinanceOfficer'].includes(role))location.href='/login.html';
+if(!API.token()||role!=='Admin')location.href='/login.html';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const naira=v=>'₦'+Number(v||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
