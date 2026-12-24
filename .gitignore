@@ -7,4 +7,8 @@ npm-debug.log*
 .DS_Store
 backups/
 database/backups/
-Where-Object
+*.sql.gz
+*.dump
+*.bak
+*.pem
+*.key
