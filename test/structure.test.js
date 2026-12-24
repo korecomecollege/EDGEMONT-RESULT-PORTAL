@@ -122,11 +122,26 @@ test('finance allocates confirmed receipts to oldest bill items and tracks unapp
   assert.match(finance, /ORDER BY b\.issue_date,b\.id,i\.id/);
   assert.match(finance, /allocated_amount/);
   assert.match(finance, /unapplied_credit/);
-  assert.ok(finance.includes('GREATEST(0,i.line_amount-COALESCE(SUM(pa.amount),0))'));
+  assert.ok(finance.includes('GREATEST(0,i.line_amount-COALESCE(SUM(CASE WHEN allocation_payment.id IS NOT NULL THEN pa.amount ELSE 0 END),0))'));
   assert.match(page, /id="setupSection"/);
   assert.match(page, /id="feeStructureForm"/);
   assert.match(page, /id="billForm"/);
   assert.match(script, /\/api\/finance\/fee-structures/);
   assert.match(script, /\/api\/finance\/accounts\//);
   assert.match(script, /accountCredit/);
+});
+
+test('payment reversals are Admin-only, reasoned, audited and excluded from confirmed allocation totals', () => {
+  const finance = fs.readFileSync(path.join(root, 'controllers/finance.js'), 'utf8');
+  const api = fs.readFileSync(path.join(root, 'routes/api.js'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
+  assert.ok(finance.includes('exports.reversePayment'));
+  assert.ok(finance.includes('PAYMENT_REVERSED'));
+  assert.ok(finance.includes("status='Reversed'"));
+  assert.ok(finance.includes("p.status='Confirmed'"));
+  assert.ok(finance.includes("allocation_payment.status='Confirmed'"));
+  assert.ok(api.includes("r.post('/finance/payments/:paymentId/reverse', auth, roles('Admin'), finance.reversePayment)"));
+  assert.ok(script.includes('reverse-payment'));
+  assert.ok(script.includes('minimum 8 characters'));
+  assert.ok(script.includes('View reversed receipt'));
 });
