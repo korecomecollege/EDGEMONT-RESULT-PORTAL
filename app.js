@@ -5,6 +5,15 @@ app.use(cors());
 app.use(express.json({limit:'1mb'}));
 app.use('/api/auth/login',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false}));
 app.use('/api/public/result-check',rateLimit({windowMs:15*60*1000,limit:10,standardHeaders:true,legacyHeaders:false,message:{success:false,message:'Too many PIN attempts. Try again later.'}}));
+app.get('/api/health',async(q,s)=>{
+  try{
+    await require('./config/db').query('SELECT 1');
+    s.json({success:true,service:'Edgemont Result Portal',database:'connected'});
+  }catch(e){
+    console.error('Health check failed:',e.message);
+    s.status(503).json({success:false,service:'Edgemont Result Portal',database:'unavailable'});
+  }
+});
 app.use('/api',require('./routes/api'));
 app.use(express.static(path.join(__dirname,'public')));
 app.get('/',(q,s)=>s.sendFile(path.join(__dirname,'public/index.html')));
