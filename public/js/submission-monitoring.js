@@ -18,8 +18,8 @@
   $('studentCoverage').innerHTML=renderTable(['Student','Class','Subject','Assigned teacher','Result status'],coverageRows.map(x=>[
    esc(x.student_name)+'<br><small>'+esc(x.admission_no)+'</small>',esc(x.class_level)+' / '+esc(x.department),esc(x.subject_name),esc((x.teacher_name||'').trim()||'Not assigned'),esc(x.coverage_status)
   ]));
-  $('classCommentCoverage').innerHTML=reportData.commentsAvailable?renderTable(['Student','Class / Arm','Class teacher','Comment status','Comment'],(reportData.comments||[]).map(x=>[
-   esc(x.student_name)+'<br><small>'+esc(x.admission_no)+'</small>',esc(x.class_level)+' / '+esc(x.arm),esc(x.class_teacher||'Not assigned'),esc(x.comment_status),esc(x.comment_text||'—')
+  $('classCommentCoverage').innerHTML=reportData.commentsAvailable?renderTable(['Student','Class / Department','Class teacher','Comment status','Comment'],(reportData.comments||[]).map(x=>[
+   esc(x.student_name)+'<br><small>'+esc(x.admission_no)+'</small>',esc(x.class_level)+' / '+esc(x.department||'General'),esc(x.class_teacher||'Not assigned'),esc(x.comment_status),esc(x.comment_text||'—')
   ])):'<p class="muted">Class teacher comments are not available because the comments table has not been installed.</p>';
  }
  async function ensureSessionOptions(){
