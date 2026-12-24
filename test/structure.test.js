@@ -149,3 +149,25 @@ test('payment reversals are Admin-only, reasoned, audited and excluded from conf
 test('finance supports audited Admin discounts and waivers against outstanding bill items',()=>{const management=fs.readFileSync(path.join(root,'controllers/finance-management.js'),'utf8');const finance=fs.readFileSync(path.join(root,'controllers/finance.js'),'utf8');const api=fs.readFileSync(path.join(root,'routes/api.js'),'utf8');const page=fs.readFileSync(path.join(root,'public/finance.html'),'utf8');const script=fs.readFileSync(path.join(root,'public/js/finance.js'),'utf8');assert.ok(management.includes('exports.adjustBillItem'));assert.ok(management.includes("['Discount','Waiver']"));assert.ok(management.includes('original_line_amount'));assert.ok(finance.includes('items:itemsByBill.get'));assert.ok(api.includes("r.post('/finance/bill-items/:billItemId/adjustments', auth, roles('Admin'), financeManagement.adjustBillItem)"));assert.ok(page.includes('id="billAdjustmentForm"'));assert.ok(page.includes('value="Discount"'));assert.ok(page.includes('value="Waiver"'));assert.ok(script.includes('/api/finance/bill-items/'));});
 
 test('bill adjustment migration retains discount and waiver audit records',()=>{const migration=fs.readFileSync(path.join(root,'database/migrations/20261224_finance_bill_adjustments.sql'),'utf8');assert.match(migration,/CREATE TABLE IF NOT EXISTS bill_adjustments/);assert.match(migration,/ENUM\('Discount','Waiver'\)/);assert.match(migration,/original_line_amount DECIMAL/);assert.match(migration,/adjusted_line_amount DECIMAL/);assert.match(migration,/reason VARCHAR\(500\) NOT NULL/);assert.match(migration,/created_by INT NOT NULL/);});
+
+
+test('finance reports are Admin-only and provide collection, class and outstanding summaries',()=>{
+ const reports=fs.readFileSync(path.join(root,'controllers/finance-reports.js'),'utf8');
+ const api=fs.readFileSync(path.join(root,'routes/api.js'),'utf8');
+ const page=fs.readFileSync(path.join(root,'public/finance.html'),'utf8');
+ const script=fs.readFileSync(path.join(root,'public/js/finance.js'),'utf8');
+ assert.match(api,/finance\\/reports\\/sessions', auth, roles\\('Admin'\\), financeReports\\.sessions/);
+ assert.match(api,/finance\\/reports\\/summary', auth, roles\\('Admin'\\), financeReports\\.summary/);
+ assert.match(reports,/p\\.status='Confirmed'/);
+ assert.match(reports,/p\\.paid_date>=\\?/);
+ assert.match(reports,/p\\.paid_date<=\\?/);
+ assert.match(reports,/payment_method/);
+ assert.match(reports,/payment_allocations/);
+ assert.match(reports,/student_bills/);
+ assert.match(page,/id="reportsSection"/);
+ assert.match(page,/id="reportFilterForm"/);
+ assert.match(page,/id="exportReportCsv"/);
+ assert.match(page,/id="printReport"/);
+ assert.match(script,/edgemont-financial-report\\.csv/);
+ assert.match(script,/window\\.print\\(\\)/);
+});
