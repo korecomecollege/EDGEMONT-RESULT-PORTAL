@@ -7,9 +7,12 @@ const rs = require('../controllers/results');
 const monitoring = require('../controllers/submission-monitoring');
 const finance = require('../controllers/finance');
 const financeManagement = require('../controllers/finance-management');
+const financeReports = require('../controllers/finance-reports');
 
 r.post('/auth/login', a.login);
 r.get('/finance/dashboard', auth, roles('Admin'), finance.dashboard);
+r.get('/finance/reports/sessions', auth, roles('Admin'), financeReports.sessions);
+r.get('/finance/reports/summary', auth, roles('Admin'), financeReports.summary);
 r.get('/finance/categories', auth, roles('Admin'), financeManagement.categories);
 r.post('/finance/categories', auth, roles('Admin'), financeManagement.createCategory);
 r.get('/finance/fee-structures', auth, roles('Admin'), financeManagement.feeStructures);
