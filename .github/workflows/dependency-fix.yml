@@ -23,6 +23,7 @@ jobs:
       - name: Remove unused vulnerable spreadsheet dependency and apply safe updates
         run: |
           npm uninstall xlsx
+          npm uninstall nodemon --save-dev
           npm audit fix || true
       - name: Commit updated dependency lockfile
         run: |
