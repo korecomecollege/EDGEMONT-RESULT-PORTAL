@@ -1,6 +1,8 @@
 name: Fix dependency advisories
 
 on:
+  push:
+    branches: [edgemont-adaptation]
   workflow_dispatch:
 
 permissions:
