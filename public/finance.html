@@ -38,9 +38,11 @@
 <input type="hidden" name="student_id"><input type="hidden" name="enrollment_id">
 <label>Amount received (₦)<input name="amount" type="number" min="0.01" step="0.01" required placeholder="Enter amount"></label>
 <label>Payment method<select name="payment_method" required><option value="">Select method</option><option value="Transfer">Transfer</option><option value="Cash">Cash</option><option value="POS">POS</option></select></label>
-<label>Transaction date<input name="paid_date" id="paidDate" type="date" required></label>
+<label>Transaction date and time<input name="paid_at" id="paidAt" type="datetime-local" required></label>
+<label>Bank name (required for transfer)<input name="bank_name" maxlength="100" placeholder="e.g. GTBank"></label>
+<label>Bank transaction reference (required for transfer)<input name="bank_transaction_reference" maxlength="120" placeholder="Enter bank reference"></label>
 <label class="wide">Narration / note (optional)<input name="narration" maxlength="255" placeholder="e.g. First term tuition part payment"></label>
-<div class="wide"><button class="btn" type="submit">Record payment and generate receipt</button><p class="finance-note">Confirm that the money has been received before recording. For transfers, check the school's actual bank transaction record; an alert or screenshot alone is not confirmation. Payment reference and receipt number are generated automatically.</p></div>
+<div class="wide"><button class="btn" type="submit">Record payment and generate receipt</button><p class="finance-note">Enter the actual transaction date and time. For transfers, record the originating bank and transaction reference, then check the school's actual bank transaction record; an alert or screenshot alone is not confirmation. Payment reference and receipt number are generated automatically.</p></div>
 </form><p id="paymentMessage" role="status"></p>
 <h3>Account payment history</h3><div class="table-wrap" id="paymentHistory"></div>
 <h3>Issued bills</h3><div class="table-wrap" id="billHistory"></div>
