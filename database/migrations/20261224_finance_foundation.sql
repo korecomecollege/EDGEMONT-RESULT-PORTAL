@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS payments (
   bank_name VARCHAR(100) NULL,
   bank_transaction_reference VARCHAR(120) NULL,
   paid_date DATE NOT NULL,
+  paid_at DATETIME NOT NULL,
   payment_proof_path VARCHAR(500) NULL,
   narration VARCHAR(255) NULL,
   created_by INT NULL,
