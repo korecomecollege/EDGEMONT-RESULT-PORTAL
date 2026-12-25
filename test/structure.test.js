@@ -46,6 +46,7 @@ test('finance migration adds scoped fee structures, student bills and payment al
   assert.match(financeMigration, /bank_name VARCHAR\(100\) NULL/);
   assert.match(financeMigration, /bank_transaction_reference VARCHAR\(120\) NULL/);
   assert.match(financeMigration, /paid_date DATE NOT NULL/);
+  assert.match(financeMigration, /paid_at DATETIME NOT NULL/);
   assert.match(financeMigration, /KEY idx_payment_status_date \(status,paid_date\)/);
   assert.match(financeMigration, /recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP/);
   assert.match(financeMigration, /verified_at DATETIME NULL/);
@@ -84,6 +85,8 @@ test('finance module exposes manual payment methods and dedicated access control
   const script = fs.readFileSync(path.join(root, 'public/js/finance.js'), 'utf8');
   for (const method of ['Cash', 'Transfer', 'POS']) assert.ok(finance.includes(method));
   assert.ok(finance.includes('Africa/Lagos'));
+  assert.ok(finance.includes('paid_at'));
+  assert.ok(finance.includes('bank_transaction_reference'));
   assert.match(finance, /payment_number/);
   assert.match(finance, /receipt_number/);
   assert.ok(api.includes("roles('Admin')"));
