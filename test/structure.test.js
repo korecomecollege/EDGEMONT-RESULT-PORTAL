@@ -176,9 +176,9 @@ test('finance reports are Admin-only and provide collection, class and outstandi
 test('login routes Admin, Teacher and Student accounts to their correct portals',()=>{
   const login=fs.readFileSync(path.join(root,'public/js/login.js'),'utf8');
   const auth=fs.readFileSync(path.join(root,'controllers/auth.js'),'utf8');
-  assert.match(login,/Admin:'\\/admin\\.html'/);
-  assert.match(login,/Teacher:'\\/teacher\\.html'/);
-  assert.match(login,/Student:'\\/student\\.html'/);
+  assert.ok(login.includes("Admin:'/admin.html'"));
+  assert.ok(login.includes("Teacher:'/teacher.html'"));
+  assert.ok(login.includes("Student:'/student.html'"));
   assert.match(auth,/JWT_SECRET/);
   assert.match(auth,/Invalid login details/);
   assert.match(auth,/Unable to sign in right now/);
