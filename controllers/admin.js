@@ -3,17 +3,17 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
 const departments = ['Science', 'Arts', 'Commercial'];
-const classes = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
+const classes = ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 function validId(v) { return Number.isInteger(Number(v)) && Number(v) > 0; }
 function randomPin() { return String(crypto.randomInt(100000, 1000000)); }
-function classLevelIsJunior(classLevel) { return classLevel.startsWith('JSS'); }
+function classLevelUsesGeneralSubjects(classLevel) { return !String(classLevel || '').startsWith('SS'); }
 function scopeKey(classLevel, department) {
-  return classLevel.startsWith('JSS') ? 'ALL' : department;
+  return classLevelUsesGeneralSubjects(classLevel) ? 'ALL' : department;
 }
 function validPlacement(classLevel, department) {
   return classes.includes(classLevel) &&
-    (classLevel.startsWith('JSS') ? !department : departments.includes(department));
+    (classLevelUsesGeneralSubjects(classLevel) ? !department : departments.includes(department));
 }
 
 async function issueStudentPin(connection, student) {
@@ -123,7 +123,7 @@ exports.addStudent = async (q, s) => {
   if (!surname?.trim() || !first_name?.trim() || !['Male','Female'].includes(gender) ||
       !validPlacement(class_level, department) || !validId(session_id) ||
       !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
-    return s.status(400).json({ success:false, message:'Complete all required student details. JSS classes do not use departments; SS classes require a department.' });
+    return s.status(400).json({ success:false, message:'Complete all required student details. Primary and JSS classes do not use departments; SS classes require a department.' });
   }
   const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
   const key = scopeKey(class_level, normalizedDepartment);
@@ -167,7 +167,7 @@ exports.updateStudent = async (q, s) => {
   const { surname,first_name,other_names='',gender,class_level,department='',subject_ids=[],enrollment_id } = q.body || {};
   if (!surname?.trim() || !first_name?.trim() || !['Male','Female'].includes(gender) ||
       !validPlacement(class_level,department) || !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
-    return s.status(400).json({success:false,message:'Invalid student details. JSS classes do not use departments; SS classes require a department.'});
+    return s.status(400).json({success:false,message:'Invalid student details. Primary and JSS classes do not use departments; SS classes require a department.'});
   }
   const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
   const key = scopeKey(class_level,normalizedDepartment);
@@ -455,7 +455,7 @@ async function validateAssignment(data) {
   const {staff_id,subject_id,class_level,department='',session_id}=data;
   if(![staff_id,subject_id,session_id].every(validId)||!validPlacement(class_level,department))
     throw new Error('Select a valid teacher, subject, class, department (for SS only) and session.');
-  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const normalizedDepartment=classLevelUsesGeneralSubjects(class_level)?null:department;
   const key=scopeKey(class_level,normalizedDepartment);
   const [[staff]]=await db.query('SELECT id FROM staff WHERE id=? AND status="Active"',[staff_id]);
   const [[subject]]=await db.query(
@@ -601,7 +601,7 @@ exports.saveClassTeacher=async(q,s)=>{
  const {staff_id,session_id,class_level,department=''}=q.body||{};
  if(!validId(staff_id)||!validId(session_id)||!validPlacement(class_level,department))
   return s.status(400).json({success:false,message:'Select a valid teacher, session and class. Only SS classes require a department.'});
- const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+ const normalizedDepartment=classLevelUsesGeneralSubjects(class_level)?null:department;
  const key=scopeKey(class_level,normalizedDepartment);
  const [[staff]]=await db.query("SELECT id FROM staff WHERE id=? AND status='Active'",[staff_id]);
  const [[session]]=await db.query('SELECT id FROM academic_sessions WHERE id=?',[session_id]);
@@ -625,10 +625,10 @@ exports.classSubjects = async (q,s) => {
   const {session_id,class_level,department=''}=q.query||{};
   if(!validId(session_id)||!validPlacement(class_level,department))
     return s.status(400).json({success:false,message:'Select a valid session and class. Only SS classes require a department.'});
-  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const normalizedDepartment=classLevelUsesGeneralSubjects(class_level)?null:department;
   const key=scopeKey(class_level,normalizedDepartment);
   try{
-    const [available]=classLevelIsJunior(class_level)
+    const [available]=classLevelUsesGeneralSubjects(class_level)
       ? await db.query('SELECT id,subject_name,is_active,0 AS is_compulsory FROM subjects WHERE is_active=1 ORDER BY subject_name')
       : await db.query(`SELECT sub.id,sub.subject_name,sub.is_active,ds.is_compulsory
           FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id
@@ -643,7 +643,7 @@ exports.saveClassSubjects = async (q,s) => {
   const {session_id,class_level,department='',subject_ids=[],compulsory_subject_ids=[]}=q.body||{};
   if(!validId(session_id)||!validPlacement(class_level,department)||!Array.isArray(subject_ids)||!subject_ids.every(validId)||!Array.isArray(compulsory_subject_ids)||!compulsory_subject_ids.every(validId))
     return s.status(400).json({success:false,message:'Select a valid session, class and subject list.'});
-  const normalizedDepartment=classLevelIsJunior(class_level)?null:department;
+  const normalizedDepartment=classLevelUsesGeneralSubjects(class_level)?null:department;
   const key=scopeKey(class_level,normalizedDepartment);
   const ids=[...new Set(subject_ids.map(Number))], compulsory=new Set(compulsory_subject_ids.map(Number));
   if([...compulsory].some(id=>!ids.includes(id)))return s.status(400).json({success:false,message:'Compulsory subjects must also be selected for this class.'});
@@ -652,7 +652,7 @@ exports.saveClassSubjects = async (q,s) => {
     await c.beginTransaction();
     const [[session]]=await c.query('SELECT id FROM academic_sessions WHERE id=?',[session_id]);
     if(!session)throw new Error('Academic session not found.');
-    const [allowed]=classLevelIsJunior(class_level)
+    const [allowed]=classLevelUsesGeneralSubjects(class_level)
       ? (ids.length?await c.query('SELECT id FROM subjects WHERE is_active=1 AND id IN (?)',[ids]):[[]])
       : (ids.length?await c.query('SELECT sub.id FROM subjects sub JOIN department_subjects ds ON ds.subject_id=sub.id WHERE ds.department=? AND sub.is_active=1 AND sub.id IN (?)',[normalizedDepartment,ids]):[[]]);
     if(allowed.length!==ids.length)throw new Error('One or more selected subjects are inactive or not allocated to this class/department.');
@@ -662,7 +662,7 @@ exports.saveClassSubjects = async (q,s) => {
     await c.query('DELETE FROM class_subjects WHERE session_id=? AND class_level=? AND scope_key=?',[session_id,class_level,key]);
     for(const id of ids){
       let isCompulsory=compulsory.has(id)?1:0;
-      if(!classLevelIsJunior(class_level)){
+      if(!classLevelUsesGeneralSubjects(class_level)){
         const [[ds]]=await c.query('SELECT is_compulsory FROM department_subjects WHERE department=? AND subject_id=?',[normalizedDepartment,id]);
         isCompulsory=Number(ds?.is_compulsory||0);
       }
