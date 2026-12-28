@@ -26,7 +26,7 @@ function fillSessionSelect(id, activeOnly=false) {
 async function renderSubjectChecks(targetId,classLevel,department,sessionId,selected=[]) {
   const target=$(targetId);
   if(!classLevel||!sessionId){target.innerHTML='<p class="muted">Select a class and academic session to load its subjects.</p>';return;}
-  const params=new URLSearchParams({session_id:String(sessionId),class_level,department:classLevel.startsWith('JSS')?'':(department||'')});
+  const params=new URLSearchParams({session_id:String(sessionId),class_level,department:classLevel.startsWith('SS')?(department||''):''});
   const d=await API.req('/api/admin/class-subjects?'+params);
   const configured=new Set((d.selected||[]).map(Number));
   const compulsory=new Set((d.compulsory_subject_ids||[]).map(Number));
@@ -200,11 +200,11 @@ $('studentEditForm').onsubmit=async e=>{
 $('cancelStudentEdit').onclick=()=>{$('studentEditor').hidden=true;editingStudentSnapshot=null;};
 function syncDepartmentControl(classSelect,departmentSelect){
   if(!classSelect||!departmentSelect)return;
-  const junior=String(classSelect.value||'').startsWith('JSS');
+  const senior=String(classSelect.value||'').startsWith('SS');
   const label=departmentSelect.closest('label');
-  if(label)label.hidden=junior;
-  departmentSelect.disabled=junior;
-  if(junior)departmentSelect.value='';
+  if(label)label.hidden=!senior;
+  departmentSelect.disabled=!senior;
+  if(!senior)departmentSelect.value='';
 }
 async function refreshStudentSubjectChecks(){
   const f=$('sf');syncDepartmentControl(f.elements.class_level,f.elements.department);
@@ -317,7 +317,7 @@ async function refreshAssignmentSubjects(selected='') {
   const f=$('assignmentForm'),classLevel=f.elements.class_level.value,department=f.elements.department.value,sessionId=f.elements.session_id.value;
   syncDepartmentControl(f.elements.class_level,f.elements.department);
   if(!classLevel||!sessionId){$('assignmentSubject').innerHTML='<option value="">Select class and session first</option>';return;}
-  const params=new URLSearchParams({session_id:sessionId,class_level:classLevel,department:classLevel.startsWith('JSS')?'':department});
+  const params=new URLSearchParams({session_id:sessionId,class_level:classLevel,department:classLevel.startsWith('SS')?department:''});
   const d=await API.req('/api/admin/class-subjects?'+params);
   const selectedIds=new Set((d.selected||[]).map(Number));
   const rows=(d.available||[]).filter(x=>selectedIds.has(Number(x.id)));
