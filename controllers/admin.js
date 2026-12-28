@@ -125,7 +125,7 @@ exports.addStudent = async (q, s) => {
       !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
     return s.status(400).json({ success:false, message:'Complete all required student details. Primary and JSS classes do not use departments; SS classes require a department.' });
   }
-  const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
+  const normalizedDepartment = classLevelUsesGeneralSubjects(class_level) ? null : department;
   const key = scopeKey(class_level, normalizedDepartment);
   const ids = [...new Set(subject_ids.map(Number))];
   const c = await db.getConnection();
@@ -169,7 +169,7 @@ exports.updateStudent = async (q, s) => {
       !validPlacement(class_level,department) || !Array.isArray(subject_ids) || !subject_ids.every(validId)) {
     return s.status(400).json({success:false,message:'Invalid student details. Primary and JSS classes do not use departments; SS classes require a department.'});
   }
-  const normalizedDepartment = class_level.startsWith('JSS') ? null : department;
+  const normalizedDepartment = classLevelUsesGeneralSubjects(class_level) ? null : department;
   const key = scopeKey(class_level,normalizedDepartment);
   const ids=[...new Set(subject_ids.map(Number))];
   const c=await db.getConnection();
