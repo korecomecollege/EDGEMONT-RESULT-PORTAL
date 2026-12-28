@@ -78,11 +78,12 @@ exports.publish = async (q, s) => {
 
 exports.broadsheet = async (q,s) => {
   const {session_id,term_id,class_level,department=''}=q.query||{};
-  const junior=String(class_level||'').startsWith('JSS');
-  if(!session_id||!term_id||!class_level||!['JSS1','JSS2','JSS3','SS1','SS2','SS3'].includes(class_level)||
-     (junior?!!department:!['Science','Arts','Commercial'].includes(department)))
-    return s.status(400).json({success:false,message:'Select a valid session, term and class. Senior classes also require a department.'});
-  const normalizedDepartment=junior?null:department;
+  const classes=['Primary 1','Primary 2','Primary 3','Primary 4','Primary 5','JSS1','JSS2','JSS3','SS1','SS2','SS3'];
+  const senior=String(class_level||'').startsWith('SS');
+  if(!session_id||!term_id||!classes.includes(class_level)||
+     (senior?!['Science','Arts','Commercial'].includes(department):!!department))
+    return s.status(400).json({success:false,message:'Select a valid session, term and class. Only Senior Secondary classes require a department.'});
+  const normalizedDepartment=senior?department:null;
   try{
     const [rows]=await db.query(`SELECT st.id,st.surname,st.first_name,st.other_names,e.department,
       sub.subject_name,r.total_score FROM student_enrollments e
