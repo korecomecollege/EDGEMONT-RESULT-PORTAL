@@ -598,7 +598,7 @@ async function loadClassSubjectSessions(){
   if(active) $('classSubjectSession').value=String(active.id);
 }
 async function loadClassSubjectChoices(){
-  const classLevel=$('classSubjectLevel').value;syncDepartmentControl($('classSubjectLevel'),$('classSubjectDepartment'));const params=new URLSearchParams({session_id:$('classSubjectSession').value,class_level:classLevel,department:classLevel.startsWith('JSS')?'':$('classSubjectDepartment').value});
+  const classLevel=$('classSubjectLevel').value;syncDepartmentControl($('classSubjectLevel'),$('classSubjectDepartment'));const params=new URLSearchParams({session_id:$('classSubjectSession').value,class_level:classLevel,department:classLevel.startsWith('SS')?$('classSubjectDepartment').value:''});
   const d=await API.req('/api/admin/class-subjects?'+params);
   $('classSubjectMeta').textContent=`Current students in this group: ${d.enrollment_count}. Select the subjects this group should take.`;
   $('classSubjectChoices').innerHTML=(d.available||[]).map(x=>`<label class="checkline"><input type="checkbox" class="class-subject-choice" value="${Number(x.id)}" ${d.selected.includes(Number(x.id))?'checked':''}> ${esc(x.subject_name)} ${Number(x.is_compulsory)?'(Department compulsory)':''}</label>`).join('')||'No active subjects are available for this class.';
@@ -607,7 +607,7 @@ async function loadClassSubjectChoices(){
 $('loadClassSubjects').onclick=()=>loadClassSubjectChoices().catch(e=>$('classSubjectMessage').textContent=e.message);
 $('saveClassSubjects').onclick=async()=>{
   const subject_ids=[...document.querySelectorAll('.class-subject-choice:checked')].map(x=>Number(x.value));
-  const body={session_id:Number($('classSubjectSession').value),class_level:$('classSubjectLevel').value,department:$('classSubjectLevel').value.startsWith('JSS')?'':$('classSubjectDepartment').value,subject_ids};
+  const body={session_id:Number($('classSubjectSession').value),class_level:$('classSubjectLevel').value,department:$('classSubjectLevel').value.startsWith('SS')?$('classSubjectDepartment').value:'',subject_ids};
   if(!confirm('Save this class subject list? Existing scores, grades, comments and publication records will not be changed.'))return;
   try{
     const d=await API.req('/api/admin/class-subjects',{method:'PUT',body:JSON.stringify(body)});
