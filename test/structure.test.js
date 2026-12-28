@@ -7,7 +7,7 @@ const root = path.join(__dirname, '..');
 const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
 const financeMigration = fs.readFileSync(path.join(root, 'database/migrations/20261224_finance_foundation.sql'), 'utf8');
 
-test('Edgemont schema uses its own database and all six class levels', () => {
+test('Edgemont schema uses its own database and all eleven class levels', () => {
   assert.match(schema, /CREATE DATABASE IF NOT EXISTS edgemont_results/);
   assert.match(schema, /USE edgemont_results/);
   for (const level of ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3']) {
@@ -182,4 +182,23 @@ test('login routes Admin, Teacher and Student accounts to their correct portals'
   assert.match(auth,/JWT_SECRET/);
   assert.match(auth,/Invalid login details/);
   assert.match(auth,/Unable to sign in right now/);
+});
+
+test('Primary class migration updates every class-level database enum without touching result data', () => {
+  const migration = fs.readFileSync(path.join(root, 'database/migrations/20261228_primary_classes.sql'), 'utf8');
+  for (const table of ['student_enrollments', 'teaching_assignments', 'class_subjects', 'class_teacher_assignments']) {
+    assert.match(migration, new RegExp('ALTER TABLE ' + table + '[\\s\\S]*?MODIFY COLUMN class_level ENUM'));
+  }
+  for (const level of ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5']) {
+    assert.ok(migration.includes(level), level + ' must be supported by the production migration');
+  }
+  assert.doesNotMatch(migration, /DELETE FROM results|TRUNCATE|DROP TABLE/i);
+});
+
+test('Admin class selectors expose Primary, JSS and SS classes and only SS uses departments', () => {
+  const page = fs.readFileSync(path.join(root, 'public/admin.html'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'public/js/admin.js'), 'utf8');
+  for (const level of ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5']) assert.ok(page.includes(level));
+  assert.match(script, /startsWith\('SS'\)/);
+  assert.match(script, /departmentSelect\.disabled=!senior/);
 });
