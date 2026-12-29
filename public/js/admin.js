@@ -26,7 +26,7 @@ function fillSessionSelect(id, activeOnly=false) {
 async function renderSubjectChecks(targetId,classLevel,department,sessionId,selected=[]) {
   const target=$(targetId);
   if(!classLevel||!sessionId){target.innerHTML='<p class="muted">Select a class and academic session to load its subjects.</p>';return;}
-  const params=new URLSearchParams({session_id:String(sessionId),class_level,department:classLevel.startsWith('SS')?(department||''):''});
+  const params=new URLSearchParams({session_id:String(sessionId),class_level:classLevel,department:classLevel.startsWith('SS')?(department||''):''});
   const d=await API.req('/api/admin/class-subjects?'+params);
   const configured=new Set((d.selected||[]).map(Number));
   const compulsory=new Set((d.compulsory_subject_ids||[]).map(Number));
