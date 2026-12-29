@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /teacher.html
+Disallow: /student.html
+Disallow: /finance.html
+Sitemap: https://edgemontresults.vercel.app/sitemap.xml
